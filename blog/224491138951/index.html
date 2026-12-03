@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src-attr 'unsafe-inline'">
+
+    <title>[Cloudflare] Zero Trust: Access | myyrakle&#x27;s note</title>
+
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/style.css?h=a09fbcf90ec2cd08d818">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/search-overlay.css?h=a4a8c5280e7bef46b390">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦀</text></svg>">
+    <script src="https://myyrakle.github.io/js/auto-close-popover-on-resize.js?h=4ef87d6fc7b98b22e044" defer></script>
+    <script src="https://myyrakle.github.io/js/search-overlay.js?h=7e7e8703f923d30cb94e" defer></script>
+    <script src="https://myyrakle.github.io/js/copy-code-to-clipboard.js?h=6eec6d5a29e934c1de32" defer></script>
+
+    <link rel="canonical" href="https://myyrakle.github.io/blog/224491138951/">
+    <link rel="alternate" type="application/atom+xml" href="https://myyrakle.github.io/atom.xml" title="myyrakle's note">
+    
+    <meta name="author" content="myyrakle">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#211f1a">
+    <meta name="color-scheme" content="dark">
+
+    <meta property="og:title" content="[Cloudflare] Zero Trust: Access">
+    <meta property="og:type" content="article">
+    
+    <meta property="og:image" content="https:&#x2F;&#x2F;myyrakle.github.io/images/myyrakle.png">
+    <meta name="twitter:card" content="summary"><meta property="og:url" content="https://myyrakle.github.io/blog/224491138951/">
+    <meta property="og:description" content="dev blog">
+    <meta property="og:site_name" content="myyrakle&#x27;s note">
+    <meta property="og:updated_time" content="2026-12-03T10:36:24.225631224+00:00">
+    <meta property="article:published_time" content="2026-11-25T00:00:00+00:00">
+    <meta property="article:tag" content="Cloudflare">
+
+</head>
+
+<body class="layout-center" data-theme="terminus">
+    <header class="header">
+        <div class="header-container">
+            <span class="header-logo-container">
+                <a href="https://myyrakle.github.io">
+                    <span class="logo">myyrakle's note</span>
+                </a>
+            </span>
+            <button class="search-open-button" type="button" aria-label="Open search" data-search-open>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m16.5 16.5 4.5 4.5"></path>
+                </svg>
+            </button>
+        </div>
+        <nav class="main-menu" aria-label="Main Menu">
+            <a class="skip-to-content" href="#main">Skip to main content</a>
+            <button class="main-menu-dropdown-button" popovertarget="nav-menu">Menu</button>
+            <ul id="nav-menu" class="main-menu-items" aria-label="Site Navigation" popover>
+                <li><a href="https://myyrakle.github.io/blog/">blog</a></li>
+                <li><a href="https://myyrakle.github.io/tags/">tags</a></li>
+                <li><a href="https://blog.naver.com/sssang97">naver</a></li>
+                <li><a href="https://github.com/myyrakle">github</a></li>
+            </ul>
+        </nav>
+    </header>
+    <main id="main">
+        <article class="post content">
+            <header>
+                <h1 class="post-title">
+                    <a href="https://myyrakle.github.io/blog/224491138951/">[Cloudflare] Zero Trust: Access</a>
+                </h1>
+                <ul class="post-meta hidden">
+                    <li title="Published on 2026-11-25T00:00:00+00:00"><time datetime="2026-11-25T00:00:00+00:00">2026.11.25</time></li>
+                    <li role="separator" aria-hidden="true">::</li>
+                    <li title="254 words"><time datetime="PT2M">2 min</time> read</li>
+                </ul>
+                <div class="post-tags">
+                    <span>#<a rel="tag" href="https://myyrakle.github.io/tags/cloudflare/">Cloudflare</a></span>
+                </div>
+            </header>
+<div style="margin-bottom: 1.5em;">
+    <a href="https://blog.naver.com/sssang97/224491138951" target="_blank" rel="noopener">[원본 링크]</a>
+</div>
+
+<p><img src="/images/img_71c3b7393b931099.png" alt="" />
+Cloudflare Acess는 내부 인증 시스템을 제공하는 서비스다.<br />
+특정 사이트를 내부자만 쓸 수 있게 한다거나 하는 상황에 매우 적합하고 편리하다.</p>
+<p>로그인 화면이나 세션 관리를 직접 짤 필요 없이 이메일 기반 인증을 쉽게 도입할 수 있게 해준다.</p>
+<br>
+<br>
+<br>
+<h2 id="biyong">비용</h2>
+<p>기본적으로는 무료이나, 많은 구성원이 필요하거나 추가 옵션이 필요하다면 구독제로 사용할 수 있다.</p>
+<p><img src="/images/img_6095dfc7c73443ba.png" alt="" />
+<a rel="external" href="https://www.cloudflare.com/plans/#sase">https://www.cloudflare.com/plans/#sase</a><br />
+무료 구독일 경우에는 유저 50개, 로그 보관 24시간 등의 제약이 따라붙는다.</p>
+<br>
+<br>
+<br>
+<h2 id="sayonghaebogi">사용해보기</h2>
+<p>쓰는건 생각보다 어렵지 않다.<br />
+Zero Trust 탭 아래의 Access로 이동하면 된다.</p>
+<p><img src="/images/img_f443b056ff315f8f.png" alt="" /></p>
+<p><img src="/images/img_de39e567aa418b57.png" alt="" /></p>
+<p><img src="/images/img_e34480eb4d8312ce.png" alt="" />
+활성화한 적이 없다면 켜준다. 무료지만 카드 등록은 필요하다.</p>
+<br>
+<p><img src="/images/img_bba0d5c199297f46.png" alt="" />
+내부 서비스를 프라이빗으로 제공하고 싶다면 이 옵션으로 앱을 추가해준다.</p>
+<br>
+<p><img src="/images/img_f8b8fcf57a03bda4.png" alt="" /></p>
+<p><img src="/images/img_0651141199b53786.png" alt="" />
+기본적으로는 도메인과 하위 경로를 기반으로 대상을 지정할 수 있다.<br />
+와일드카드도 *로 된다.</p>
+<br>
+<p><img src="/images/img_a4204650332786ac.png" alt="" /></p>
+<p><img src="/images/img_b4fc015daa1db224.png" alt="" />
+자잘한 옵션은 기본값으로 둬도 되고, 정책이 중요하다.<br />
+여기에 이메일 주소나 회사 이메일의 도메인 등을 넣으면, 그 이메일을 통해 인증되게 할 수 있다.</p>
+<br>
+<p><img src="/images/img_b1d41f04131f8679.png" alt="" />
+이건 적당히 기본값</p>
+<br>
+<p><img src="/images/img_3c8087269cc2827d.png" alt="" />
+그리고 만들면, 이렇게 생성되고 즉시 적용된다.</p>
+<br>
+<p><img src="/images/img_f3f7e71403f1faf4.png" alt="" />
+저기에서 지정한 사이트로 이동하면, 이제 Access 로그인 창이 뜰 것이고</p>
+<br>
+<p><img src="/images/img_188d5c825142dd51.png" alt="" />
+인증코드를 입력하면 통과가 될 것이다.</p>
+<p>이렇게 쓰면 된다.</p>
+<br>
+<br>
+<p>참조<br />
+<a rel="external" href="https://www.cloudflare.com/ko-kr/learning/access-management/what-is-ztna/">https://www.cloudflare.com/ko-kr/learning/access-management/what-is-ztna/</a><br />
+<a rel="external" href="https://learn.microsoft.com/ko-kr/entra/identity/enterprise-apps/cloudflare-conditional-access-policies">https://learn.microsoft.com/ko-kr/entra/identity/enterprise-apps/cloudflare-conditional-access-policies</a></p>
+
+        </article>
+        <nav class="post-navigation">
+            <header class="post-navigation-title">
+                <h2>Read More Posts</h2>
+                <hr>
+            </header>
+            <div class="post-navigation-buttons">
+                <a rel="next" href="https://myyrakle.github.io/blog/224493506463/" aria-label="Next article">
+                    <span aria-hidden="true">&lt;&nbsp;[</span>[Azure] VM: 디스크<span aria-hidden="true">]</span>
+                </a>
+                <span aria-hidden="true" role="separator">::</span>
+                <a rel="prev" href="https://myyrakle.github.io/blog/224490122722/" aria-label="Prev article">
+                    <span aria-hidden="true">[</span>[Cloudflare] D1<span aria-hidden="true">]&nbsp;&gt;</span>
+                </a>
+            </div>
+        </nav>
+    </main>
+    <footer class="footer">
+        <address class="socials">
+            <ul>
+                <li>
+                    <a class="social-link" href="https://myyrakle.github.io/atom.xml" title="atom feed" aria-label="atom feed">
+                        <svg role="img" aria-label="feed icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/atom.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a class="social-link" rel="me" href="https://github.com/myyrakle" title="github" aria-label="github">
+                        <svg role="img" aria-label="github icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/github.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </address>
+        <p class="copyright">
+            <span>© <time>2026</time> myyrakle</span>
+            <span>Powered by <a rel="external" href="https://www.getzola.org">Zola</a></span>
+            <span>Theme by <a rel="external" href="https://eyalkalderon.com">ebkalderon</a></span>
+        </p>
+    </footer>
+    <dialog class="search-overlay" data-search-dialog aria-label="Search posts">
+    <div class="search-overlay-frame">
+        <div class="search-overlay-header">
+            <h2>Search</h2>
+            <button class="search-close-button" type="button" aria-label="Close search" data-search-close>
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div
+            class="search-overlay-body zola-search"
+            data-search-root
+            data-search-index-url="/search_index.ko.json"
+            data-search-library-url="/elasticlunr.min.js"
+        >
+            <form class="zola-search-form" data-search-form role="search">
+                <input class="zola-search-input" data-search-input type="search" placeholder="Search posts" autocomplete="off" spellcheck="false">
+            </form>
+            <p class="zola-search-summary" data-search-summary>Type to search posts.</p>
+            <ol class="zola-search-results" data-search-results></ol>
+        </div>
+    </div>
+</dialog>
+
+</body>
+
+</html>
