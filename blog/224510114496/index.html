@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src-attr 'unsafe-inline'">
+
+    <title>[CloudNativePG] Postgres 클러스터 구성해보기 | myyrakle&#x27;s note</title>
+
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/style.css?h=a09fbcf90ec2cd08d818">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/search-overlay.css?h=a4a8c5280e7bef46b390">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦀</text></svg>">
+    <script src="https://myyrakle.github.io/js/auto-close-popover-on-resize.js?h=4ef87d6fc7b98b22e044" defer></script>
+    <script src="https://myyrakle.github.io/js/search-overlay.js?h=7e7e8703f923d30cb94e" defer></script>
+    <script src="https://myyrakle.github.io/js/copy-code-to-clipboard.js?h=6eec6d5a29e934c1de32" defer></script>
+
+    <link rel="canonical" href="https://myyrakle.github.io/blog/224510114496/">
+    <link rel="alternate" type="application/atom+xml" href="https://myyrakle.github.io/atom.xml" title="myyrakle's note">
+    
+    <meta name="author" content="myyrakle">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#211f1a">
+    <meta name="color-scheme" content="dark">
+
+    <meta property="og:title" content="[CloudNativePG] Postgres 클러스터 구성해보기">
+    <meta property="og:type" content="article">
+    
+    <meta property="og:image" content="https:&#x2F;&#x2F;myyrakle.github.io/images/myyrakle.png">
+    <meta name="twitter:card" content="summary"><meta property="og:url" content="https://myyrakle.github.io/blog/224510114496/">
+    <meta property="og:description" content="dev blog">
+    <meta property="og:site_name" content="myyrakle&#x27;s note">
+    <meta property="og:updated_time" content="2026-12-10T07:36:22.675787690+00:00">
+    <meta property="article:published_time" content="2026-12-09T08:28:30.200274+00:00">
+    <meta property="article:tag" content="PostgreSQL">
+
+</head>
+
+<body class="layout-center" data-theme="terminus">
+    <header class="header">
+        <div class="header-container">
+            <span class="header-logo-container">
+                <a href="https://myyrakle.github.io">
+                    <span class="logo">myyrakle's note</span>
+                </a>
+            </span>
+            <button class="search-open-button" type="button" aria-label="Open search" data-search-open>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m16.5 16.5 4.5 4.5"></path>
+                </svg>
+            </button>
+        </div>
+        <nav class="main-menu" aria-label="Main Menu">
+            <a class="skip-to-content" href="#main">Skip to main content</a>
+            <button class="main-menu-dropdown-button" popovertarget="nav-menu">Menu</button>
+            <ul id="nav-menu" class="main-menu-items" aria-label="Site Navigation" popover>
+                <li><a href="https://myyrakle.github.io/blog/">blog</a></li>
+                <li><a href="https://myyrakle.github.io/tags/">tags</a></li>
+                <li><a href="https://blog.naver.com/sssang97">naver</a></li>
+                <li><a href="https://github.com/myyrakle">github</a></li>
+            </ul>
+        </nav>
+    </header>
+    <main id="main">
+        <article class="post content">
+            <header>
+                <h1 class="post-title">
+                    <a href="https://myyrakle.github.io/blog/224510114496/">[CloudNativePG] Postgres 클러스터 구성해보기</a>
+                </h1>
+                <ul class="post-meta hidden">
+                    <li title="Published on 2026-12-09T08:28:30.200274+00:00"><time datetime="2026-12-09T08:28:30.200274+00:00">2026.12.09</time></li>
+                    <li role="separator" aria-hidden="true">::</li>
+                    <li title="544 words"><time datetime="PT3M">3 min</time> read</li>
+                </ul>
+                <div class="post-tags">
+                    <span>#<a rel="tag" href="https://myyrakle.github.io/tags/postgresql/">PostgreSQL</a></span>
+                </div>
+            </header>
+<div style="margin-bottom: 1.5em;">
+    <a href="https://blog.naver.com/sssang97/224510114496" target="_blank" rel="noopener">[원본 링크]</a>
+</div>
+
+<p><img src="/images/img_19e24f6d96ed5cee.jpeg" alt="" />
+CloudNativePG, 이하 CNPG는 쿠버네티스 환경에서 고가용성으로 Postgres를 운영할 수 있게 도와주는 Operator 시스템이다.</p>
+<p>Replication 구성과 failover, 백업, 복구(PITR), 커넥션 풀링, 롤링 업데이트 등 실 운영에 필요한 스킬들을 적절히 묶어서 제공한다.</p>
+<br>
+<br>
+<br>
+<h2 id="gujo">구조</h2>
+<p>고전적인 Replication 구조를 지향한다.<br />
+단일 master에 복수개의 slave 복제본을 두는 구조고, master 노드만이 쓰기를 처리한다.</p>
+<p><img src="/images/img_d4d49c0c409ff0f7.png" alt="" />
+<a rel="external" href="https://cloudnative-pg.io/docs/1.30/architecture#postgresql-architecture">https://cloudnative-pg.io/docs/1.30/architecture#postgresql-architecture</a><br />
+물리 복제를 기본으로 동작하나, 논리 복제도 옵션으로 사용 가능하다.<br />
+그리고 장애시에 slave를 master로 승격하는 failover 기능도 함께 제공한다.</p>
+<p>너무 클래식해서 따로 뭐 덧댈건 없다.</p>
+<br>
+<br>
+<br>
+<h2 id="operator-seolci">Operator 설치</h2>
+<p>가장 먼저 세팅해야하는 것이다. 이게 DB 클러스터를 띄우고 관리하는 운영 주체가 된다.<br />
+한번만 세팅하면 된다.</p>
+<p>먼저 values를 적절히 작성한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>vim cnpg</span><span style="color: #94E2D5;">/</span><span>operator</span><span style="color: #94E2D5;">/</span><span>values</span><span style="color: #94E2D5;">.</span><span>yaml</span></span></code></pre><pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>replicaCount</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 1</span><span> # 노드가 2개 이상이라면 2개 정도로 맞추기</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>resources</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  requests</span><span style="color: #9399B2;">: {</span><span> cpu</span><span style="color: #9399B2;">:</span><span> 20m</span><span style="color: #9399B2;">,</span><span> memory</span><span style="color: #9399B2;">:</span><span> 64Mi</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>  limits</span><span style="color: #9399B2;">: {</span><span> memory</span><span style="color: #9399B2;">:</span><span> 256Mi</span><span style="color: #9399B2;"> }</span></span></code></pre>
+<p><img src="/images/img_60a072b27469c48b.png" alt="" />
+이런 식으로 넣어주면 되는데, 가능하면 레플리카는 2대 이상으로 해주는 것을 권장한다.</p>
+<p>그리고 helm을 통해서 바로 설치한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>helm repo add cnpg https</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//cloudnative-pg.github.io/charts</span></span>
+<span class="giallo-l"><span>helm upgrade</span><span style="color: #94E2D5;"> --</span><span>install cnpg cnpg</span><span style="color: #94E2D5;">/</span><span>cloudnative</span><span style="color: #94E2D5;">-</span><span>pg</span><span style="color: #94E2D5;"> --</span><span>version</span><span style="color: #FAB387;"> 0.29</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">2</span><span style="color: #94E2D5;"> -</span><span>n cnpg</span><span style="color: #94E2D5;">-</span><span>system</span><span style="color: #94E2D5;"> --</span><span>create</span><span style="color: #94E2D5;">-</span><span>namespace</span><span style="color: #94E2D5;"> -</span><span>f cnpg</span><span style="color: #94E2D5;">/</span><span>operator</span><span style="color: #94E2D5;">/</span><span>values</span><span style="color: #94E2D5;">.</span><span>yaml</span></span></code></pre>
+<p><img src="/images/img_33f620551bf8524c.png" alt="" /></p>
+<p>그래서 이렇게 다 실행이 되면, 잘 설치된 것이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl get all</span><span style="color: #94E2D5;"> -</span><span>n cnpg</span><span style="color: #94E2D5;">-</span><span>system</span></span></code></pre>
+<p><img src="/images/img_59849ed5c4df923d.png" alt="" /></p>
+<br>
+<br>
+<br>
+<br>
+<h2 id="keulreoseuteo-ddyiugi-danilnodeu">클러스터 띄우기 (단일노드)</h2>
+<p>가용성도 필요하지 않고, 그냥 대충 띄우기만 해도 된다면 그냥 단일노드로 띄우는게 가장 손쉬운 옵션이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> postgresql</span><span style="color: #94E2D5;">.</span><span>cnpg</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> Cluster</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>dev</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  instances</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 1</span></span>
+<span class="giallo-l"><span>  imageName</span><span style="color: #9399B2;">:</span><span> ghcr</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cloudnative</span><span style="color: #94E2D5;">-</span><span>pg</span><span style="color: #94E2D5;">/</span><span>postgis</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;">18</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">3.6</span><span style="color: #94E2D5;">-</span><span>standard</span><span style="color: #94E2D5;">-</span><span>trixie@sha256</span><span style="color: #9399B2;">:</span><span>17f7fe666f6048120ed1a04f21e34791ed1ea5d7ddec83bab0931d4adf0748f0</span></span>
+<span class="giallo-l"><span>  primaryUpdateStrategy</span><span style="color: #9399B2;">:</span><span> unsupervised</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  bootstrap</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    initdb</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      database</span><span style="color: #9399B2;">:</span><span> dev</span></span>
+<span class="giallo-l"><span>      owner</span><span style="color: #9399B2;">:</span><span> dev</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  postgresql</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    shared_preload_libraries</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> pg_stat_statements</span></span>
+<span class="giallo-l"><span>    parameters</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      max_connections</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;300&quot;</span></span>
+<span class="giallo-l"><span>      shared_buffers</span><span style="color: #9399B2;">:</span><span> 2GB</span></span>
+<span class="giallo-l"><span>      effective_cache_size</span><span style="color: #9399B2;">:</span><span> 8GB</span></span>
+<span class="giallo-l"><span>      work_mem</span><span style="color: #9399B2;">:</span><span> 16MB</span></span>
+<span class="giallo-l"><span>      maintenance_work_mem</span><span style="color: #9399B2;">:</span><span> 512MB</span></span>
+<span class="giallo-l"><span>      pg_stat_statements</span><span style="color: #94E2D5;">.</span><span>track: all</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  storage</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    storageClass</span><span style="color: #9399B2;">:</span><span> local</span><span style="color: #94E2D5;">-</span><span>path</span></span>
+<span class="giallo-l"><span>    size</span><span style="color: #9399B2;">:</span><span> 200Gi</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  resources</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    requests</span><span style="color: #9399B2;">: {</span><span> cpu</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;1&quot;</span><span style="color: #9399B2;">,</span><span> memory</span><span style="color: #9399B2;">:</span><span> 8Gi</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>    limits</span><span style="color: #9399B2;">: {</span><span> memory</span><span style="color: #9399B2;">:</span><span> 12Gi</span><span style="color: #9399B2;"> }</span></span></code></pre>
+<p><img src="/images/img_eec6b2e5c2ba8fbc.png" alt="" /></p>
+<p><img src="/images/img_ec7dded6534981d4.png" alt="" />
+그러면 이렇게 pod와 서비스 묶음이 뜰 것이다. 단일노드인 상태에서는 그냥 rw 서비스만 쓰면 된다.</p>
+<p>간단하게 붙어서 쓰는 법은 그냥 pod에 들어가는 것이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl exec</span><span style="color: #94E2D5;"> -</span><span>it</span><span style="color: #94E2D5;"> -</span><span>n app pg</span><span style="color: #94E2D5;">-</span><span>dev</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">1</span><span style="color: #94E2D5;"> --</span><span> psql</span><span style="color: #94E2D5;"> -</span><span>U postgres</span></span></code></pre>
+<p><img src="/images/img_45ded12b4fae2714.png" alt="" /></p>
+<br>
+<br>
+<br>
+<h2 id="kubectl-cnpg-hwagjang-sayonghagi">kubectl cnpg 확장 사용하기</h2>
+<p>아무튼 클러스터를 운영하려면, 눈으로 상태를 관측하고 제어하는 것도 중요하다.<br />
+cnpg 확장을 쓰는 것이 가장 표준적이고 간편한 방법이다.</p>
+<p>설치 방법은 간단하다. 다음 명령을 실행한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>curl</span><span style="color: #94E2D5;"> -</span><span>sSfL https</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//github.com/cloudnative-pg/cloudnative-pg/raw/main/hack/install-cnpg-plugin.sh | \</span></span>
+<span class="giallo-l"><span>  sudo sh</span><span style="color: #94E2D5;"> -</span><span>s</span><span style="color: #94E2D5;"> -- -</span><span>b</span><span style="color: #94E2D5;"> /</span><span>usr</span><span style="color: #94E2D5;">/</span><span>local</span><span style="color: #94E2D5;">/</span><span>bin</span></span></code></pre>
+<p><img src="/images/img_8d315ff1cad9f56e.png" alt="" /></p>
+<p>그러면 kubectl의 확장 명령어셋으로 제어를 해볼 수 있다.<br />
+개중 가장 자주 쓸만한 것이 status라는 명령이다.</p>
+<p><img src="/images/img_31b6dcfe7a42bc4d.png" alt="" />
+전반적인 앱 상태를 간략하게 보여준다.</p>
+<br>
+<br>
+<br>
+<h2 id="keulreoseuteo-ddyiugi-meoltinodeu">클러스터 띄우기 (멀티노드)</h2>
+<p>실질적으로 안정성을 가져가려면 고려해야하는 것이 생각보다 많다.<br />
+우선 DB는 DB만 실행되는 노드 풀을 따로 두는 것을 권장한다. 라벨을 적절히 붙여서 2-3대 정도 두는게 좋다.</p>
+<p>다음은 노드 2개짜리 single master &amp; single slave 클러스터를 구성한 예시다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> postgresql</span><span style="color: #94E2D5;">.</span><span>cnpg</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> Cluster</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>dev</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  instances</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 2</span><span> # 노드 2개</span></span>
+<span class="giallo-l"><span>  imageName</span><span style="color: #9399B2;">:</span><span> ghcr</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cloudnative</span><span style="color: #94E2D5;">-</span><span>pg</span><span style="color: #94E2D5;">/</span><span>postgis</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;">18</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">3.6</span><span style="color: #94E2D5;">-</span><span>standard</span><span style="color: #94E2D5;">-</span><span>trixie@sha256</span><span style="color: #9399B2;">:</span><span>17f7fe666f6048120ed1a04f21e34791ed1ea5d7ddec83bab0931d4adf0748f0</span></span>
+<span class="giallo-l"><span>  primaryUpdateStrategy</span><span style="color: #9399B2;">:</span><span> unsupervised</span></span>
+<span class="giallo-l"><span>  # 설정 · 이미지 변경 때 primary 를 그 자리에서 재시작하지 않고 복제본으로 넘긴 뒤</span><span style="color: #89B4FA;font-style: italic;"> 재시작한다</span><span>(쓰기 중단이 몇 초 → 1초 안팎)</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>  primaryUpdateMethod</span><span style="color: #9399B2;">:</span><span> switchover</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  bootstrap</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    initdb</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      database</span><span style="color: #9399B2;">:</span><span> dev</span></span>
+<span class="giallo-l"><span>      owner</span><span style="color: #9399B2;">:</span><span> dev</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  postgresql</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    # 복제본 1개 중 1개가 받으면 커밋한다</span><span style="color: #94E2D5;">.</span><span> 복제본이 없으면 비동기로 내려가 쓰기를 멈추지 않는다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>    synchronous</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      method</span><span style="color: #9399B2;">:</span><span> any</span></span>
+<span class="giallo-l"><span>      number</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 1</span></span>
+<span class="giallo-l"><span>      dataDurability</span><span style="color: #9399B2;">:</span><span> preferred</span></span>
+<span class="giallo-l"><span>    shared_preload_libraries</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> pg_stat_statements</span></span>
+<span class="giallo-l"><span>    parameters</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      max_connections</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;300&quot;</span></span>
+<span class="giallo-l"><span>      shared_buffers</span><span style="color: #9399B2;">:</span><span> 2GB</span></span>
+<span class="giallo-l"><span>      effective_cache_size</span><span style="color: #9399B2;">:</span><span> 8GB</span></span>
+<span class="giallo-l"><span>      work_mem</span><span style="color: #9399B2;">:</span><span> 16MB</span></span>
+<span class="giallo-l"><span>      maintenance_work_mem</span><span style="color: #9399B2;">:</span><span> 512MB</span></span>
+<span class="giallo-l"><span>      pg_stat_statements</span><span style="color: #94E2D5;">.</span><span>track: all</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  storage</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    storageClass</span><span style="color: #9399B2;">:</span><span> local</span><span style="color: #94E2D5;">-</span><span>path</span></span>
+<span class="giallo-l"><span>    size</span><span style="color: #9399B2;">:</span><span> 200Gi</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  resources</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    requests</span><span style="color: #9399B2;">: {</span><span> cpu</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;1&quot;</span><span style="color: #9399B2;">,</span><span> memory</span><span style="color: #9399B2;">:</span><span> 8Gi</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>    limits</span><span style="color: #9399B2;">: {</span><span> memory</span><span style="color: #9399B2;">:</span><span> 12Gi</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>  affinity</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    nodeSelector</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      node</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>postgres</span><span style="color: #9399B2;">:</span><span> dev</span></span>
+<span class="giallo-l"><span>    tolerations</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span style="color: #9399B2;"> {</span><span> key</span><span style="color: #9399B2;">:</span><span> node</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>network</span><span style="color: #9399B2;">,</span><span> operator</span><span style="color: #9399B2;">:</span><span> Equal</span><span style="color: #9399B2;">,</span><span> value</span><span style="color: #9399B2;">:</span><span> external</span><span style="color: #9399B2;">,</span><span> effect</span><span style="color: #9399B2;">:</span><span> NoSchedule</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>    enablePodAntiAffinity</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span></span>
+<span class="giallo-l"><span>    podAntiAffinityType</span><span style="color: #9399B2;">:</span><span> required</span></span>
+<span class="giallo-l"><span>    topologyKey</span><span style="color: #9399B2;">:</span><span> kubernetes</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>hostname</span></span></code></pre>
+<p>스토리지 옵션은 그냥 로컬디스크를 쓰는걸 권장한다. ceph나 longhorn 같은 스토리지 계층은 비추천이다.<br />
+부족한 가용성은 replication을 통해서 극복한다는 기조다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>  storage</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    storageClass</span><span style="color: #9399B2;">:</span><span> local</span><span style="color: #94E2D5;">-</span><span>path</span></span>
+<span class="giallo-l"><span>    size</span><span style="color: #9399B2;">:</span><span> 200Gi</span></span></code></pre>
+<p>동기화 옵션이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>    synchronous</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      method</span><span style="color: #9399B2;">:</span><span> any</span></span>
+<span class="giallo-l"><span>      number</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 1</span></span>
+<span class="giallo-l"><span>      dataDurability</span><span style="color: #9399B2;">:</span><span> preferred</span></span></code></pre>
+<p>pg 파라미터다. 필요에 따라 맞추고 조정하면 된다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>    parameters</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      max_connections</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;300&quot;</span></span>
+<span class="giallo-l"><span>      shared_buffers</span><span style="color: #9399B2;">:</span><span> 2GB</span></span>
+<span class="giallo-l"><span>      effective_cache_size</span><span style="color: #9399B2;">:</span><span> 8GB</span></span>
+<span class="giallo-l"><span>      work_mem</span><span style="color: #9399B2;">:</span><span> 16MB</span></span>
+<span class="giallo-l"><span>      maintenance_work_mem</span><span style="color: #9399B2;">:</span><span> 512MB</span></span>
+<span class="giallo-l"><span>      pg_stat_statements</span><span style="color: #94E2D5;">.</span><span>track: all</span></span></code></pre>
+<p>어피니티 룰은 알아서 잘 맞추길 바란다. 특정 노드에만 고정해서 실행되도록 하는 것이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>  affinity</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    nodeSelector</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      node</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>postgres</span><span style="color: #9399B2;">:</span><span> dev</span></span>
+<span class="giallo-l"><span>    tolerations</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span style="color: #9399B2;"> {</span><span> key</span><span style="color: #9399B2;">:</span><span> node</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>network</span><span style="color: #9399B2;">,</span><span> operator</span><span style="color: #9399B2;">:</span><span> Equal</span><span style="color: #9399B2;">,</span><span> value</span><span style="color: #9399B2;">:</span><span> external</span><span style="color: #9399B2;">,</span><span> effect</span><span style="color: #9399B2;">:</span><span> NoSchedule</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>    enablePodAntiAffinity</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span></span>
+<span class="giallo-l"><span>    podAntiAffinityType</span><span style="color: #9399B2;">:</span><span> required</span></span>
+<span class="giallo-l"><span>    topologyKey</span><span style="color: #9399B2;">:</span><span> kubernetes</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>hostname</span></span></code></pre>
+<p>그리고 클러스터를 띄우면, 이런 식으로 잘 실행이 될 것이다.</p>
+<p><img src="/images/img_0ce587957a7e663f.png" alt="" /></p>
+<br>
+<br>
+<br>
+<h2 id="endeupointeu-seontaeg">엔드포인트 선택</h2>
+<p>cnpg는 클러스터를 만들면 3가지 서비스를 열어준다.</p>
+<p><img src="/images/img_5d0bb9c8d5cf0309.png" alt="" />
+이 중에 rw는 항상 primary, 그러니까 쓰기를 처리하는 마스터 노드로 연결을 해주는 엔드포인트다.<br />
+특별한 이유가 없다면 그냥 이걸 쓰면 된다.</p>
+<p>그리고 ro는 secondary, 읽기를 처리하는 노드로 연결을 해주는 엔드포인트다. 어떤 형태로든 복제 지연이 발생할 수 있기 때문에, 지연보다 읽기 처리량 확대가 중요한 경우에 선택해야 한다.</p>
+<p>r는 그냥 아무데나 연결한다.</p>
+<p>사용사례에 맞춰서 적당히 선택해서 쓰면 된다.</p>
+<br>
+<br>
+<br>
+<h2 id="baegeob">백업</h2>
+<p>백업 기능도 플러그인의 형태로 제공한다.<br />
+보통 S3 같은 스토리지 서비스를 쓰는데, 내 경우에는 R2를 S3 호환으로 우겨넣었다.</p>
+<p>플러그인 설치부터 한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>helm repo add cnpg https</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//cloudnative-pg.github.io/charts --force-update</span></span>
+<span class="giallo-l"></span>
+<span class="giallo-l"><span>helm upgrade</span><span style="color: #94E2D5;"> --</span><span>install plugin</span><span style="color: #94E2D5;">-</span><span>barman</span><span style="color: #94E2D5;">-</span><span>cloud \</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">  --</span><span style="color: #CBA6F7;">namespace</span><span style="color: #F9E2AF;font-style: italic;"> cnpg</span><span>-</span><span style="color: #F9E2AF;font-style: italic;">system</span><span> \</span></span>
+<span class="giallo-l"><span style="color: #F9E2AF;font-style: italic;">  cnpg</span><span>/</span><span style="color: #F9E2AF;font-style: italic;">plugin</span><span>-</span><span style="color: #F9E2AF;font-style: italic;">barman</span><span>-</span><span style="color: #F9E2AF;font-style: italic;">cloud</span></span></code></pre>
+<p>그리고 Store 정보를 정의한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> barmancloud</span><span style="color: #94E2D5;">.</span><span>cnpg</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> ObjectStore</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>dev</span><span style="color: #94E2D5;">-</span><span>backup</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  retentionPolicy</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;7d&quot;</span></span>
+<span class="giallo-l"><span>  configuration</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    destinationPath</span><span style="color: #9399B2;">:</span><span> s3</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//pg-backup/dev</span></span>
+<span class="giallo-l"><span>    endpointURL</span><span style="color: #9399B2;">:</span><span> https</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//01c87a572b47996770f2c7add0667270.r2.cloudflarestorage.com</span></span>
+<span class="giallo-l"><span>    s3Credentials</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      accessKeyId</span><span style="color: #9399B2;">: {</span><span> name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>backup</span><span style="color: #94E2D5;">-</span><span>r2</span><span style="color: #9399B2;">,</span><span> key</span><span style="color: #9399B2;">:</span><span> ACCESS_KEY_ID</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>      secretAccessKey</span><span style="color: #9399B2;">: {</span><span> name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>backup</span><span style="color: #94E2D5;">-</span><span>r2</span><span style="color: #9399B2;">,</span><span> key</span><span style="color: #9399B2;">:</span><span> ACCESS_SECRET_KEY</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>      region</span><span style="color: #9399B2;">: {</span><span> name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>backup</span><span style="color: #94E2D5;">-</span><span>r2</span><span style="color: #9399B2;">,</span><span> key</span><span style="color: #9399B2;">:</span><span> REGION</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>    wal</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      compression</span><span style="color: #9399B2;">:</span><span> zstd</span></span>
+<span class="giallo-l"><span>      maxParallel</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 4</span></span>
+<span class="giallo-l"><span>    data</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      compression</span><span style="color: #9399B2;">:</span><span> zstd</span></span>
+<span class="giallo-l"><span>      jobs</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 4</span></span></code></pre>
+<p>보존은 7일, pg-dev-backup라는 이름으로 정의했다.</p>
+<br>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>  plugins</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span> name</span><span style="color: #9399B2;">:</span><span> barman</span><span style="color: #94E2D5;">-</span><span>cloud</span><span style="color: #94E2D5;">.</span><span>cloudnative</span><span style="color: #94E2D5;">-</span><span>pg</span><span style="color: #94E2D5;">.</span><span>io</span></span>
+<span class="giallo-l"><span>      isWALArchiver</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span></span>
+<span class="giallo-l"><span>      parameters</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>        barmanObjectName</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>dev</span><span style="color: #94E2D5;">-</span><span>backup</span></span></code></pre>
+<p>그리고 클러스터 리소스에 플러그인을 정의한다. 이래야 WAL 기반으로 백업 데이터를 퍼간다.</p>
+<br>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> postgresql</span><span style="color: #94E2D5;">.</span><span>cnpg</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> ScheduledBackup</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>dev</span><span style="color: #94E2D5;">-</span><span>daily</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  schedule</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;0 0 18 * * *&quot;</span></span>
+<span class="giallo-l"><span>  immediate</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span></span>
+<span class="giallo-l"><span>  backupOwnerReference</span><span style="color: #9399B2;">:</span><span> self</span></span>
+<span class="giallo-l"><span>  cluster</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    name</span><span style="color: #9399B2;">:</span><span> pg</span><span style="color: #94E2D5;">-</span><span>dev</span></span>
+<span class="giallo-l"><span>  method</span><span style="color: #9399B2;">:</span><span> plugin</span></span>
+<span class="giallo-l"><span>  pluginConfiguration</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    name</span><span style="color: #9399B2;">:</span><span> barman</span><span style="color: #94E2D5;">-</span><span>cloud</span><span style="color: #94E2D5;">.</span><span>cloudnative</span><span style="color: #94E2D5;">-</span><span>pg</span><span style="color: #94E2D5;">.</span><span>io</span></span></code></pre>
+<p>그리고 일정 기반으로 백업만 켜주면 된다. 이러면 크론식 기반으로 백업을 자동으로 돌려줄 것이다.</p>
+<br>
+<br>
+<p>참조<br />
+<a rel="external" href="https://cloudnative-pg.io/">https://cloudnative-pg.io/</a><br />
+<a rel="external" href="https://cloudnative-pg.io/docs/1.30/">https://cloudnative-pg.io/docs/1.30/</a><br />
+<a rel="external" href="https://cloudnative-pg.io/docs/1.30/architecture">https://cloudnative-pg.io/docs/1.30/architecture</a><br />
+<a rel="external" href="https://www.cncf.io/blog/2023/09/29/recommended-architectures-for-postgresql-in-kubernetes/">https://www.cncf.io/blog/2023/09/29/recommended-architectures-for-postgresql-in-kubernetes/</a><br />
+<a rel="external" href="https://cloudnative-pg.io/docs/1.27/kubectl-plugin/">https://cloudnative-pg.io/docs/1.27/kubectl-plugin/</a></p>
+
+        </article>
+        <nav class="post-navigation">
+            <header class="post-navigation-title">
+                <h2>Read More Posts</h2>
+                <hr>
+            </header>
+            <div class="post-navigation-buttons">
+                <a rel="next" href="https://myyrakle.github.io/blog/224511335069/" aria-label="Next article">
+                    <span aria-hidden="true">&lt;&nbsp;[</span>닷넷 프레임워크 RCE 보고.link<span aria-hidden="true">]</span>
+                </a>
+                <span aria-hidden="true" role="separator">::</span>
+                <a rel="prev" href="https://myyrakle.github.io/blog/224509178925/" aria-label="Prev article">
+                    <span aria-hidden="true">[</span>Hashicorp CI 보안 사고 발생.link<span aria-hidden="true">]&nbsp;&gt;</span>
+                </a>
+            </div>
+        </nav>
+    </main>
+    <footer class="footer">
+        <address class="socials">
+            <ul>
+                <li>
+                    <a class="social-link" href="https://myyrakle.github.io/atom.xml" title="atom feed" aria-label="atom feed">
+                        <svg role="img" aria-label="feed icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/atom.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a class="social-link" rel="me" href="https://github.com/myyrakle" title="github" aria-label="github">
+                        <svg role="img" aria-label="github icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/github.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </address>
+        <p class="copyright">
+            <span>© <time>2026</time> myyrakle</span>
+            <span>Powered by <a rel="external" href="https://www.getzola.org">Zola</a></span>
+            <span>Theme by <a rel="external" href="https://eyalkalderon.com">ebkalderon</a></span>
+        </p>
+    </footer>
+    <dialog class="search-overlay" data-search-dialog aria-label="Search posts">
+    <div class="search-overlay-frame">
+        <div class="search-overlay-header">
+            <h2>Search</h2>
+            <button class="search-close-button" type="button" aria-label="Close search" data-search-close>
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div
+            class="search-overlay-body zola-search"
+            data-search-root
+            data-search-index-url="/search_index.ko.json"
+            data-search-library-url="/elasticlunr.min.js"
+        >
+            <form class="zola-search-form" data-search-form role="search">
+                <input class="zola-search-input" data-search-input type="search" placeholder="Search posts" autocomplete="off" spellcheck="false">
+            </form>
+            <p class="zola-search-summary" data-search-summary>Type to search posts.</p>
+            <ol class="zola-search-results" data-search-results></ol>
+        </div>
+    </div>
+</dialog>
+
+</body>
+
+</html>
