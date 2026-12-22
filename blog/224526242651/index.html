@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src-attr 'unsafe-inline'">
+
+    <title>[Kafka] 쿠버에서 strimzi로 카프카 클러스터 구축하기 | myyrakle&#x27;s note</title>
+
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/style.css?h=a09fbcf90ec2cd08d818">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/search-overlay.css?h=a4a8c5280e7bef46b390">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦀</text></svg>">
+    <script src="https://myyrakle.github.io/js/auto-close-popover-on-resize.js?h=4ef87d6fc7b98b22e044" defer></script>
+    <script src="https://myyrakle.github.io/js/search-overlay.js?h=7e7e8703f923d30cb94e" defer></script>
+    <script src="https://myyrakle.github.io/js/copy-code-to-clipboard.js?h=6eec6d5a29e934c1de32" defer></script>
+
+    <link rel="canonical" href="https://myyrakle.github.io/blog/224526242651/">
+    <link rel="alternate" type="application/atom+xml" href="https://myyrakle.github.io/atom.xml" title="myyrakle's note">
+    
+    <meta name="author" content="myyrakle">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#211f1a">
+    <meta name="color-scheme" content="dark">
+
+    <meta property="og:title" content="[Kafka] 쿠버에서 strimzi로 카프카 클러스터 구축하기">
+    <meta property="og:type" content="article">
+    
+    <meta property="og:image" content="https:&#x2F;&#x2F;myyrakle.github.io/images/myyrakle.png">
+    <meta name="twitter:card" content="summary"><meta property="og:url" content="https://myyrakle.github.io/blog/224526242651/">
+    <meta property="og:description" content="dev blog">
+    <meta property="og:site_name" content="myyrakle&#x27;s note">
+    <meta property="og:updated_time" content="2026-12-22T07:36:39.122377946+00:00">
+    <meta property="article:published_time" content="2026-12-22T02:17:30.161201+00:00">
+    <meta property="article:tag" content="Kafka">
+
+</head>
+
+<body class="layout-center" data-theme="terminus">
+    <header class="header">
+        <div class="header-container">
+            <span class="header-logo-container">
+                <a href="https://myyrakle.github.io">
+                    <span class="logo">myyrakle's note</span>
+                </a>
+            </span>
+            <button class="search-open-button" type="button" aria-label="Open search" data-search-open>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m16.5 16.5 4.5 4.5"></path>
+                </svg>
+            </button>
+        </div>
+        <nav class="main-menu" aria-label="Main Menu">
+            <a class="skip-to-content" href="#main">Skip to main content</a>
+            <button class="main-menu-dropdown-button" popovertarget="nav-menu">Menu</button>
+            <ul id="nav-menu" class="main-menu-items" aria-label="Site Navigation" popover>
+                <li><a href="https://myyrakle.github.io/blog/">blog</a></li>
+                <li><a href="https://myyrakle.github.io/tags/">tags</a></li>
+                <li><a href="https://blog.naver.com/sssang97">naver</a></li>
+                <li><a href="https://github.com/myyrakle">github</a></li>
+            </ul>
+        </nav>
+    </header>
+    <main id="main">
+        <article class="post content">
+            <header>
+                <h1 class="post-title">
+                    <a href="https://myyrakle.github.io/blog/224526242651/">[Kafka] 쿠버에서 strimzi로 카프카 클러스터 구축하기</a>
+                </h1>
+                <ul class="post-meta hidden">
+                    <li title="Published on 2026-12-22T02:17:30.161201+00:00"><time datetime="2026-12-22T02:17:30.161201+00:00">2026.12.22</time></li>
+                    <li role="separator" aria-hidden="true">::</li>
+                    <li title="268 words"><time datetime="PT2M">2 min</time> read</li>
+                </ul>
+                <div class="post-tags">
+                    <span>#<a rel="tag" href="https://myyrakle.github.io/tags/kafka/">Kafka</a></span>
+                </div>
+            </header>
+<div style="margin-bottom: 1.5em;">
+    <a href="https://blog.naver.com/sssang97/224526242651" target="_blank" rel="noopener">[원본 링크]</a>
+</div>
+
+<p><img src="/images/img_4b937a1929c625b6.png" alt="" />
+strimzi는 쿠버에서 클러스터를 구성하고 관제할 수 있게 해주는 operator 기반 오픈소스 툴체인이다.<br />
+CNCF에서 관리하고 있으며, 레드햇계열 개발자들이 처음 만들었다.</p>
+<p>여기서는 KRaft를 사용해서 3노드 클러스터를 구성하는 방법을 다뤄본다.</p>
+<br>
+<br>
+<br>
+<h2 id="junbimul-meosin">준비물: 머신</h2>
+<p>당연히 머신이 적당히 필요하다. 난 서비스용 노드 3개, 테스트용 노드 1개를 띄워서 카프카 전용 노드로 준비했다.</p>
+<p><img src="/images/img_01c93ed04082c451.png" alt="" /></p>
+<br>
+<br>
+<br>
+<br>
+<h2 id="strimzi-operator-seolci-with-helm">strimzi operator 설치 (with helm)</h2>
+<p>먼저 operator를 설치한다. 이게 클러스터를 구성하고 운영하는 역할을 해줄 것이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>helm repo add strimzi https</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//strimzi.io/charts/</span></span>
+<span class="giallo-l"><span>helm repo update strimzi</span></span>
+<span class="giallo-l"><span>helm search repo strimzi</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>operator</span><span style="color: #94E2D5;"> --</span><span>versions</span><span style="color: #94E2D5;"> |</span><span> head</span><span style="color: #94E2D5;"> -</span><span style="color: #FAB387;">5</span></span></code></pre>
+<p><img src="/images/img_77b801e419bbe113.png" alt="" />
+이건 뭐 별거없다.</p>
+<p>그리고 네임스페이스도 적당히 따준다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl create</span><span style="color: #CBA6F7;"> namespace</span><span style="color: #F9E2AF;font-style: italic;"> kafka</span></span>
+<span class="giallo-l"><span style="color: #F9E2AF;font-style: italic;">kubectl create namespace kafka</span><span>-</span><span style="color: #F9E2AF;font-style: italic;">staging</span></span></code></pre>
+<p><img src="/images/img_65d8d088fa83b222.png" alt="" />
+스테이징은 dev 테스트용 카프카를 둘 곳이다.</p>
+<p>value.yaml을 만들고</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>watchNamespaces</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">  -</span><span> kafka</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">  -</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>staging</span></span></code></pre>
+<p>생성한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>helm upgrade</span><span style="color: #94E2D5;"> --</span><span>install strimzi strimzi</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>operator</span><span style="color: #94E2D5;"> --</span><span>version</span><span style="color: #FAB387;"> 1.4</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">0</span><span> \</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">  -</span><span>n strimzi</span><span style="color: #94E2D5;">-</span><span>system</span><span style="color: #94E2D5;"> --</span><span>create</span><span style="color: #94E2D5;">-</span><span>namespace</span><span style="color: #94E2D5;"> -</span><span>f base</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">/</span><span>values</span><span style="color: #94E2D5;">.</span><span>yaml</span><span style="color: #94E2D5;"> --</span><span>wait</span></span></code></pre>
+<p><img src="/images/img_c3ae255aaa368d12.png" alt="" /></p>
+<p><img src="/images/img_3772e665f9e7a6fe.png" alt="" />
+그래서 이렇게 만들어서 실행되면 잘 된 것이다.</p>
+<br>
+<br>
+<br>
+<h2 id="kapeuka-keulreoseuteo-saengseong">카프카 클러스터 생성</h2>
+<p>그럼 이번에는 클러스터를 제대로 구성해보자. 손이 그렇게 많이 가진 않는다.<br />
+Pool을 먼저 정의한 다음에 Kafka yaml을 정의하면 된다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span># prod Kafka</span><span style="color: #94E2D5;">.</span><span> azure</span><span style="color: #94E2D5;">-</span><span>vm</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">1</span><span>·</span><span style="color: #FAB387;">2</span><span>·</span><span style="color: #FAB387;">3</span><span> 에 브로커·컨트롤러 겸용 노드를 하나씩 둔다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span># 저장소는 local</span><span style="color: #94E2D5;">-</span><span>path 라 PV 가 노드 데이터</span><span style="color: #89B4FA;font-style: italic;"> 디스크</span><span>(</span><span style="color: #94E2D5;">/</span><span>var</span><span style="color: #94E2D5;">/</span><span>lib</span><span style="color: #94E2D5;">/</span><span>rancher)에 생기고</span><span style="color: #9399B2;">,</span><span> 브로커는 그 노드에 묶인다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span># 세 노드가 모두 가용 영역</span><span style="color: #FAB387;"> 2</span><span> 에 있어 rack awareness 는 쓰지 않는다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">.</span><span>strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> KafkaNodePool</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> dual</span><span style="color: #94E2D5;">-</span><span>role</span></span>
+<span class="giallo-l"><span>  labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cluster</span><span style="color: #9399B2;">:</span><span> main</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  replicas</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 3</span></span>
+<span class="giallo-l"><span>  roles</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span> controller</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span> broker</span></span>
+<span class="giallo-l"><span>  storage</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    type</span><span style="color: #9399B2;">:</span><span> jbod</span></span>
+<span class="giallo-l"><span>    volumes</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> id</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 0</span></span>
+<span class="giallo-l"><span>        type</span><span style="color: #9399B2;">:</span><span> persistent</span><span style="color: #94E2D5;">-</span><span>claim</span></span>
+<span class="giallo-l"><span>        class</span><span style="color: #9399B2;">:</span><span> local</span><span style="color: #94E2D5;">-</span><span>path</span></span>
+<span class="giallo-l"><span>        size</span><span style="color: #9399B2;">:</span><span> 100Gi</span></span>
+<span class="giallo-l"><span>        deleteClaim</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> false</span></span>
+<span class="giallo-l"><span>        kraftMetadata</span><span style="color: #9399B2;">:</span><span> shared</span></span>
+<span class="giallo-l"><span>  # </span><span style="color: #89B4FA;font-style: italic;">D4ps_v5</span><span>(</span><span style="color: #FAB387;">4</span><span> vCPU</span><span style="color: #94E2D5;"> /</span><span> 16GB)</span><span style="color: #94E2D5;">.</span><span> 힙 밖 메모리는 페이지 캐시로 쓴다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>  resources</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    requests</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      cpu</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;2&quot;</span></span>
+<span class="giallo-l"><span>      memory</span><span style="color: #9399B2;">:</span><span> 10Gi</span></span>
+<span class="giallo-l"><span>    limits</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      memory</span><span style="color: #9399B2;">:</span><span> 12Gi</span></span>
+<span class="giallo-l"><span>  jvmOptions</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span>Xms</span><span style="color: #9399B2;">:</span><span> 4g</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span>Xmx</span><span style="color: #9399B2;">:</span><span> 4g</span></span>
+<span class="giallo-l"><span>  template</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    pod</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      tolerations</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        -</span><span> key</span><span style="color: #9399B2;">:</span><span> node</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>dedicated</span></span>
+<span class="giallo-l"><span>          operator</span><span style="color: #9399B2;">:</span><span> Equal</span></span>
+<span class="giallo-l"><span>          value</span><span style="color: #9399B2;">:</span><span> kafka</span></span>
+<span class="giallo-l"><span>          effect</span><span style="color: #9399B2;">:</span><span> NoSchedule</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        -</span><span> key</span><span style="color: #9399B2;">:</span><span> node</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>network</span></span>
+<span class="giallo-l"><span>          operator</span><span style="color: #9399B2;">:</span><span> Equal</span></span>
+<span class="giallo-l"><span>          value</span><span style="color: #9399B2;">:</span><span> external</span></span>
+<span class="giallo-l"><span>          effect</span><span style="color: #9399B2;">:</span><span> NoSchedule</span></span>
+<span class="giallo-l"><span>      affinity</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>        # kafka 노드 4대가 dedicated</span><span style="color: #94E2D5;">=</span><span>kafka 레이블을 함께 쓰므로 노드 이름으로 prod 를 고른다</span></span>
+<span class="giallo-l"><span>        nodeAffinity</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>          requiredDuringSchedulingIgnoredDuringExecution</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>            nodeSelectorTerms</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">              -</span><span> matchExpressions</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">                  -</span><span> key</span><span style="color: #9399B2;">:</span><span> kubernetes</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>hostname</span></span>
+<span class="giallo-l"><span>                    operator</span><span style="color: #9399B2;">:</span><span> In</span></span>
+<span class="giallo-l"><span>                    values</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">                      -</span><span> azure</span><span style="color: #94E2D5;">-</span><span>vm</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">1</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">                      -</span><span> azure</span><span style="color: #94E2D5;">-</span><span>vm</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">2</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">                      -</span><span> azure</span><span style="color: #94E2D5;">-</span><span>vm</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">3</span></span>
+<span class="giallo-l"><span>        podAntiAffinity</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>          requiredDuringSchedulingIgnoredDuringExecution</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> labelSelector</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>                matchLabels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>                  strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cluster</span><span style="color: #9399B2;">:</span><span> main</span></span>
+<span class="giallo-l"><span>                  strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>pool</span><span style="color: #94E2D5;">-</span><span>name</span><span style="color: #9399B2;">:</span><span> dual</span><span style="color: #94E2D5;">-</span><span>role</span></span>
+<span class="giallo-l"><span>              topologyKey</span><span style="color: #9399B2;">:</span><span> kubernetes</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>hostname</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">---</span></span>
+<span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">.</span><span>strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> Kafka</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> main</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  kafka</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    version</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 4.4</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">0</span></span>
+<span class="giallo-l"><span>    metadataVersion</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 4.4</span><span style="color: #94E2D5;">-</span><span>IV2</span></span>
+<span class="giallo-l"><span>    # Strimzi</span><span style="color: #FAB387;"> 1.4</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">0</span><span> 릴리스 노트의 Kafka</span><span style="color: #FAB387;"> 4.4</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">0</span><span style="color: #89B4FA;font-style: italic;"> 이미지</span><span>(OpenJDK</span><span style="color: #FAB387;"> 25.0</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">5.1</span><span>)</span><span style="color: #94E2D5;">.</span><span> operator 를 올리면 함께 바꾼다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>    image</span><span style="color: #9399B2;">:</span><span> quay</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">/</span><span>kafka@sha256</span><span style="color: #9399B2;">:</span><span>701c73e93a5f3b0036b1007332eaa7a333aa164be9e623297062f9b3fda010a0</span></span>
+<span class="giallo-l"><span>    # 평문 리스너는 두지 않는다</span><span style="color: #94E2D5;">.</span><span> 클라이언트는 TLS</span><span style="color: #94E2D5;"> +</span><span> SCRAM</span><span style="color: #94E2D5;">-</span><span>SHA</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">512</span><span>(KafkaUser)로 붙는다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>    listeners</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> name</span><span style="color: #9399B2;">:</span><span> tls</span></span>
+<span class="giallo-l"><span>        port</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 9093</span></span>
+<span class="giallo-l"><span>        type</span><span style="color: #9399B2;">:</span><span> internal</span></span>
+<span class="giallo-l"><span>        tls</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span></span>
+<span class="giallo-l"><span>        authentication</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>          type</span><span style="color: #9399B2;">:</span><span> scram</span><span style="color: #94E2D5;">-</span><span>sha</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">512</span></span>
+<span class="giallo-l"><span>    authorization</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      type</span><span style="color: #9399B2;">:</span><span> simple</span></span>
+<span class="giallo-l"><span>    # 브로커 지표를</span><span style="color: #9399B2;"> :</span><span style="color: #FAB387;">9404</span><span style="color: #94E2D5;">/</span><span style="color: #89B4FA;font-style: italic;">metrics</span><span>(포트 이름 tcp</span><span style="color: #94E2D5;">-</span><span>prometheus)로 낸다</span><span style="color: #94E2D5;">.</span><span> otel</span><span style="color: #94E2D5;">-</span><span>logs 의 prometheus</span><span style="color: #94E2D5;">/</span><span>kafka 가 긁는다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>    metricsConfig</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      type</span><span style="color: #9399B2;">:</span><span> strimziMetricsReporter</span></span>
+<span class="giallo-l"><span>    config</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      default</span><span style="color: #94E2D5;">.</span><span>replication</span><span style="color: #94E2D5;">.</span><span>factor: </span><span style="color: #FAB387;">3</span></span>
+<span class="giallo-l"><span>      min</span><span style="color: #94E2D5;">.</span><span>insync</span><span style="color: #94E2D5;">.</span><span>replicas: </span><span style="color: #FAB387;">2</span></span>
+<span class="giallo-l"><span>      offsets</span><span style="color: #94E2D5;">.</span><span>topic</span><span style="color: #94E2D5;">.</span><span>replication</span><span style="color: #94E2D5;">.</span><span>factor: </span><span style="color: #FAB387;">3</span></span>
+<span class="giallo-l"><span>      transaction</span><span style="color: #94E2D5;">.</span><span>state</span><span style="color: #94E2D5;">.</span><span>log</span><span style="color: #94E2D5;">.</span><span>replication</span><span style="color: #94E2D5;">.</span><span>factor: </span><span style="color: #FAB387;">3</span></span>
+<span class="giallo-l"><span>      transaction</span><span style="color: #94E2D5;">.</span><span>state</span><span style="color: #94E2D5;">.</span><span>log</span><span style="color: #94E2D5;">.</span><span>min</span><span style="color: #94E2D5;">.</span><span>isr: </span><span style="color: #FAB387;">2</span></span>
+<span class="giallo-l"><span>      auto</span><span style="color: #94E2D5;">.</span><span>create</span><span style="color: #94E2D5;">.</span><span>topics</span><span style="color: #94E2D5;">.</span><span>enable: </span><span style="color: #FAB387;">false</span></span>
+<span class="giallo-l"><span>  # Topic · User Operator 는 일반 노드에서</span><span style="color: #89B4FA;font-style: italic;"> 돈다</span><span>(toleration 없음)</span></span>
+<span class="giallo-l"><span>  entityOperator</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    topicOperator</span><span style="color: #9399B2;">: {}</span></span>
+<span class="giallo-l"><span>    userOperator</span><span style="color: #9399B2;">: {}</span></span>
+<span class="giallo-l"><span>    template</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      pod</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>        metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>          labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>            observability</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>logs</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;true&quot;</span></span>
+<span class="giallo-l"><span>            observability</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>service</span><span style="color: #9399B2;">:</span><span> kafka</span></span>
+<span class="giallo-l"><span>            observability</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>environment</span><span style="color: #9399B2;">:</span><span> prod</span></span>
+<span class="giallo-l"><span>  # 소비 그룹</span><span style="color: #89B4FA;font-style: italic;"> 지연</span><span>(토픽·파티션별) 지표</span><span style="color: #94E2D5;">.</span><span> 별도 파드가</span><span style="color: #9399B2;"> :</span><span style="color: #FAB387;">9404</span><span style="color: #94E2D5;">/</span><span>metrics 로</span><span style="color: #89B4FA;font-style: italic;"> 낸다</span><span>(Kafka Exporter 대체)</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>  extraMetrics</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    prometheusEndpoint</span><span style="color: #9399B2;">: {}</span></span>
+<span class="giallo-l"><span>    template</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      pod</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>        metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>          labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>            observability</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>logs</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;true&quot;</span></span>
+<span class="giallo-l"><span>            observability</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>service</span><span style="color: #9399B2;">:</span><span> kafka</span></span>
+<span class="giallo-l"><span>            observability</span><span style="color: #94E2D5;">.</span><span>myyrakle</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>environment</span><span style="color: #9399B2;">:</span><span> prod</span></span></code></pre><pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl apply</span><span style="color: #94E2D5;"> -</span><span>k base</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">/</span><span>prod</span></span>
+<span class="giallo-l"><span>kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka wait kafka</span><span style="color: #94E2D5;">/</span><span>main</span><span style="color: #94E2D5;"> --</span><span>for</span><span style="color: #94E2D5;">=</span><span>condition</span><span style="color: #94E2D5;">=</span><span>Ready</span><span style="color: #94E2D5;"> --</span><span>timeout</span><span style="color: #94E2D5;">=</span><span>15m</span></span></code></pre>
+<p><img src="/images/img_592b7074b6fa83c2.png" alt="" /></p>
+<p><img src="/images/img_5fc19ad964c07724.png" alt="" /></p>
+<p><img src="/images/img_fb0d78dcf285dbb9.png" alt="" />
+그래서 이렇게 다 뜨면 잘 된 것이다.</p>
+<br>
+<br>
+<br>
+<h2 id="kafka-ui-guseong-kafbat">kafka-ui 구성 (Kafbat)</h2>
+<p>카프카는 기본적으로 내장된 대시보드나 운영페이지같은게 없다.<br />
+그래서 보려면 대시보드를 직접 만들거나 서드파티를 갖다써야한다.</p>
+<p>여기서는 누가 만들어놓은거 대충 갖다쓰려 한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span># 토픽 · 메시지 · 소비 그룹을 보는 웹</span><span style="color: #89B4FA;font-style: italic;"> 화면</span><span>(kafbat</span><span style="color: #94E2D5;">/</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>ui)</span><span style="color: #94E2D5;">.</span><span> 외부에 열지 않고 port</span><span style="color: #94E2D5;">-</span><span>forward 로만 연다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>#   kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka port</span><span style="color: #94E2D5;">-</span><span>forward svc</span><span style="color: #94E2D5;">/</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>ui</span><span style="color: #FAB387;"> 8080</span><span>:</span><span style="color: #FAB387;">8080</span><span>  →  http</span><span style="color: #9399B2;">:</span><span style="color: #9399B2;font-style: italic;">//localhost:8080</span></span>
+<span class="giallo-l"><span># 토픽 생성 · 삭제 · 설정 변경 권한은 주지</span><span style="color: #89B4FA;font-style: italic;"> 않는다</span><span>(토픽은 KafkaTopic 으로만 만든다)</span><span style="color: #94E2D5;">.</span><span> 메시지 보기 · 보내기만 된다</span><span style="color: #94E2D5;">.</span></span>
+<span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">.</span><span>strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> KafkaUser</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>  labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cluster</span><span style="color: #9399B2;">:</span><span> main</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  authentication</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    type</span><span style="color: #9399B2;">:</span><span> scram</span><span style="color: #94E2D5;">-</span><span>sha</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">512</span></span>
+<span class="giallo-l"><span>  authorization</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    type</span><span style="color: #9399B2;">:</span><span> simple</span></span>
+<span class="giallo-l"><span>    acls</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> resource</span><span style="color: #9399B2;">: {</span><span> type</span><span style="color: #9399B2;">:</span><span> topic</span><span style="color: #9399B2;">,</span><span> name</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;*&quot;</span><span style="color: #9399B2;">,</span><span> patternType</span><span style="color: #9399B2;">:</span><span> literal</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>        operations</span><span style="color: #9399B2;">:</span><span> [Describe</span><span style="color: #9399B2;">,</span><span> DescribeConfigs</span><span style="color: #9399B2;">,</span><span> Read</span><span style="color: #9399B2;">,</span><span> Write]</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> resource</span><span style="color: #9399B2;">: {</span><span> type</span><span style="color: #9399B2;">:</span><span> group</span><span style="color: #9399B2;">,</span><span> name</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;*&quot;</span><span style="color: #9399B2;">,</span><span> patternType</span><span style="color: #9399B2;">:</span><span> literal</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>        operations</span><span style="color: #9399B2;">:</span><span> [Describe</span><span style="color: #9399B2;">,</span><span> Read]</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> resource</span><span style="color: #9399B2;">: {</span><span> type</span><span style="color: #9399B2;">:</span><span> cluster</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>        operations</span><span style="color: #9399B2;">:</span><span> [Describe</span><span style="color: #9399B2;">,</span><span> DescribeConfigs]</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">---</span></span>
+<span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> apps</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> Deployment</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  replicas</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 1</span></span>
+<span class="giallo-l"><span>  selector</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    matchLabels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      app</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>  template</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>        app</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>    spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>      securityContext</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>        runAsNonRoot</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span></span>
+<span class="giallo-l"><span>        # 이미지 사용자가</span><span style="color: #89B4FA;font-style: italic;"> 이름</span><span>(kafkaui)으로만 지정돼 있어 kubelet 이 non</span><span style="color: #94E2D5;">-</span><span>root 를 확인할 수 있게 숫자로</span><span style="color: #89B4FA;font-style: italic;"> 준다</span><span>(uid</span><span style="color: #FAB387;"> 100</span><span> · gid</span><span style="color: #FAB387;"> 101</span><span>)</span></span>
+<span class="giallo-l"><span>        runAsUser</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 100</span></span>
+<span class="giallo-l"><span>        runAsGroup</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 101</span></span>
+<span class="giallo-l"><span>      containers</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        -</span><span> name</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>          # v1</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">5.1</span><span>(</span><span style="color: #FAB387;">2026</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">11</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">20</span><span>)</span><span style="color: #9399B2;">,</span><span> OpenJDK</span><span style="color: #FAB387;"> 25.0</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">5.1</span><span>(Zulu)</span><span style="color: #94E2D5;">.</span><span> 다중 아키텍처 인덱스 digest</span></span>
+<span class="giallo-l"><span>          image</span><span style="color: #9399B2;">:</span><span> ghcr</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>kafbat</span><span style="color: #94E2D5;">/</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>ui</span><span style="color: #9399B2;">:</span><span>v1</span><span style="color: #94E2D5;">.</span><span style="color: #FAB387;">5.1</span><span>@sha256</span><span style="color: #9399B2;">:</span><span>c0585fdfed6a9b8adedc3b0965113d4a84f292d61e58a2c7dcc603394defb7d1</span></span>
+<span class="giallo-l"><span>          ports</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> http</span></span>
+<span class="giallo-l"><span>              containerPort</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 8080</span></span>
+<span class="giallo-l"><span>          env</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> DYNAMIC_CONFIG_ENABLED</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span style="color: #A6E3A1;"> &quot;false&quot;</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_NAME</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span> prod</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span> main</span><span style="color: #94E2D5;">-</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>bootstrap</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;">9093</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_PROPERTIES_SECURITY_PROTOCOL</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span> SASL_SSL</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_PROPERTIES_SASL_MECHANISM</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span> SCRAM</span><span style="color: #94E2D5;">-</span><span>SHA</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">512</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_PROPERTIES_SASL_JAAS_CONFIG</span></span>
+<span class="giallo-l"><span>              valueFrom</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>                secretKeyRef</span><span style="color: #9399B2;">: {</span><span> name</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span><span style="color: #9399B2;">,</span><span> key</span><span style="color: #9399B2;">:</span><span> sasl</span><span style="color: #94E2D5;">.</span><span>jaas</span><span style="color: #94E2D5;">.</span><span>config</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_TYPE</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span> PEM</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span> name</span><span style="color: #9399B2;">:</span><span> KAFKA_CLUSTERS_0_PROPERTIES_SSL_TRUSTSTORE_LOCATION</span></span>
+<span class="giallo-l"><span>              value</span><span style="color: #9399B2;">:</span><span style="color: #94E2D5;"> /</span><span>ca</span><span style="color: #94E2D5;">/</span><span>ca</span><span style="color: #94E2D5;">.</span><span>crt</span></span>
+<span class="giallo-l"><span>          volumeMounts</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">            -</span><span style="color: #9399B2;"> {</span><span> name</span><span style="color: #9399B2;">:</span><span> ca</span><span style="color: #9399B2;">,</span><span> mountPath</span><span style="color: #9399B2;">:</span><span style="color: #94E2D5;"> /</span><span>ca</span><span style="color: #9399B2;">,</span><span> readOnly</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> true</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>          readinessProbe</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>            httpGet</span><span style="color: #9399B2;">: {</span><span> path</span><span style="color: #9399B2;">:</span><span style="color: #94E2D5;"> /</span><span>actuator</span><span style="color: #94E2D5;">/</span><span>health</span><span style="color: #9399B2;">,</span><span> port</span><span style="color: #9399B2;">:</span><span> http</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>          resources</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>            requests</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>              cpu</span><span style="color: #9399B2;">:</span><span> 50m</span></span>
+<span class="giallo-l"><span>              memory</span><span style="color: #9399B2;">:</span><span> 512Mi</span></span>
+<span class="giallo-l"><span>            limits</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>              memory</span><span style="color: #9399B2;">:</span><span> 1Gi</span></span>
+<span class="giallo-l"><span>      volumes</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        -</span><span> name</span><span style="color: #9399B2;">:</span><span> ca</span></span>
+<span class="giallo-l"><span>          secret</span><span style="color: #9399B2;">: {</span><span> secretName</span><span style="color: #9399B2;">:</span><span> main</span><span style="color: #94E2D5;">-</span><span>cluster</span><span style="color: #94E2D5;">-</span><span>ca</span><span style="color: #94E2D5;">-</span><span>cert</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">---</span></span>
+<span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> Service</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  selector</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    app</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span>
+<span class="giallo-l"><span>  ports</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span> name</span><span style="color: #9399B2;">:</span><span> http</span></span>
+<span class="giallo-l"><span>      port</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 8080</span></span>
+<span class="giallo-l"><span>      targetPort</span><span style="color: #9399B2;">:</span><span> http</span></span></code></pre><pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl apply</span><span style="color: #94E2D5;"> -</span><span>k base</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">/</span><span>prod</span></span>
+<span class="giallo-l"><span>kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka rollout status deploy</span><span style="color: #94E2D5;">/</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>ui</span></span></code></pre>
+<p>적당히 띄우고</p>
+<br>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka port</span><span style="color: #94E2D5;">-</span><span>forward svc</span><span style="color: #94E2D5;">/</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>ui</span><span style="color: #FAB387;"> 8080</span><span>:</span><span style="color: #FAB387;">8080</span></span></code></pre>
+<p>포워드 열어서 들어가면 된다.</p>
+<br>
+<p><img src="/images/img_73318a388dd1d4b0.png" alt="" /></p>
+<p><img src="/images/img_2079f7d3b353bbb0.png" alt="" />
+그럼 이렇게 들어가서 브로커 목록, 토픽 목록 등을 실시간으로 볼 수 있다.</p>
+<br>
+<br>
+<br>
+<h2 id="yujeo-saengseong">유저 생성</h2>
+<p>이것도 yaml 기반으로 정의할 수 있다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">.</span><span>strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> KafkaUser</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> smoke</span><span style="color: #94E2D5;">-</span><span>test</span></span>
+<span class="giallo-l"><span>  labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cluster</span><span style="color: #9399B2;">:</span><span> main</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  authentication</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    type</span><span style="color: #9399B2;">:</span><span> scram</span><span style="color: #94E2D5;">-</span><span>sha</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">512</span></span>
+<span class="giallo-l"><span>  authorization</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    type</span><span style="color: #9399B2;">:</span><span> simple</span></span>
+<span class="giallo-l"><span>    acls</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> resource</span><span style="color: #9399B2;">: {</span><span> type</span><span style="color: #9399B2;">:</span><span> topic</span><span style="color: #9399B2;">,</span><span> name</span><span style="color: #9399B2;">:</span><span> smoke</span><span style="color: #94E2D5;">-</span><span>test</span><span style="color: #9399B2;">,</span><span> patternType</span><span style="color: #9399B2;">:</span><span> literal</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>        operations</span><span style="color: #9399B2;">:</span><span> [Read</span><span style="color: #9399B2;">,</span><span> Write</span><span style="color: #9399B2;">,</span><span> Describe]</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">      -</span><span> resource</span><span style="color: #9399B2;">: {</span><span> type</span><span style="color: #9399B2;">:</span><span> group</span><span style="color: #9399B2;">,</span><span> name</span><span style="color: #9399B2;">:</span><span> smoke</span><span style="color: #94E2D5;">-</span><span>test</span><span style="color: #9399B2;">,</span><span> patternType</span><span style="color: #9399B2;">:</span><span> literal</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>        operations</span><span style="color: #9399B2;">:</span><span> [Read]</span></span></code></pre><br>
+<br>
+<br>
+<h2 id="topig-saengseong-teseuteu">토픽 생성 &amp; 테스트</h2>
+<p>strimzi에서는 토픽 생성을 yaml을 통해 하는 것을 권장한다. 그냥 동적으로 생성시키는 것도 되지만 선호하지는 않는듯하다.</p>
+<p>이런 식이다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">.</span><span>strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> KafkaTopic</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> smoke</span><span style="color: #94E2D5;">-</span><span>test</span></span>
+<span class="giallo-l"><span>  labels</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>    strimzi</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>cluster</span><span style="color: #9399B2;">:</span><span> main</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  partitions</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 3</span></span>
+<span class="giallo-l"><span>  replicas</span><span style="color: #9399B2;">:</span><span style="color: #FAB387;"> 3</span></span></code></pre><pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka apply</span><span style="color: #94E2D5;"> -</span><span>f topic</span><span style="color: #94E2D5;">.</span><span>yaml</span></span></code></pre>
+<p>테스트를 위한 클라이언트를 하나 띄우고</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>cat</span><span style="color: #94E2D5;"> &lt;&lt;</span><span style="color: #A6E3A1;">&#39;EOF&#39;</span><span style="color: #94E2D5;"> |</span><span> kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka apply</span><span style="color: #94E2D5;"> -</span><span>f</span><span style="color: #94E2D5;"> -</span></span>
+<span class="giallo-l"><span>apiVersion</span><span style="color: #9399B2;">:</span><span> v1</span></span>
+<span class="giallo-l"><span>kind</span><span style="color: #9399B2;">:</span><span> Pod</span></span>
+<span class="giallo-l"><span>metadata</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  name</span><span style="color: #9399B2;">:</span><span> kafka</span><span style="color: #94E2D5;">-</span><span>client</span></span>
+<span class="giallo-l"><span>spec</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>  restartPolicy</span><span style="color: #9399B2;">:</span><span> Never</span></span>
+<span class="giallo-l"><span>  containers</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span> name</span><span style="color: #9399B2;">:</span><span> client</span></span>
+<span class="giallo-l"><span>      image</span><span style="color: #9399B2;">:</span><span> quay</span><span style="color: #94E2D5;">.</span><span>io</span><span style="color: #94E2D5;">/</span><span>strimzi</span><span style="color: #94E2D5;">/</span><span>kafka@sha256</span><span style="color: #9399B2;">:</span><span>701c73e93a5f3b0036b1007332eaa7a333aa164be9e623297062f9b3fda010a0</span></span>
+<span class="giallo-l"><span>      command</span><span style="color: #9399B2;">:</span><span> [</span><span style="color: #A6E3A1;">&quot;/bin/sh&quot;</span><span style="color: #9399B2;">,</span><span style="color: #A6E3A1;"> &quot;-c&quot;</span><span>]</span></span>
+<span class="giallo-l"><span>      args</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        - |</span></span>
+<span class="giallo-l"><span>          cat</span><span style="color: #94E2D5;"> &gt; /</span><span>tmp</span><span style="color: #94E2D5;">/</span><span>client</span><span style="color: #94E2D5;">.</span><span>properties</span><span style="color: #94E2D5;"> &lt;&lt;</span><span>P</span></span>
+<span class="giallo-l"><span>          security</span><span style="color: #94E2D5;">.</span><span>protocol</span><span style="color: #94E2D5;">=</span><span>SASL_SSL</span></span>
+<span class="giallo-l"><span>          sasl</span><span style="color: #94E2D5;">.</span><span>mechanism</span><span style="color: #94E2D5;">=</span><span>SCRAM</span><span style="color: #94E2D5;">-</span><span>SHA</span><span style="color: #94E2D5;">-</span><span style="color: #FAB387;">512</span></span>
+<span class="giallo-l"><span>          sasl</span><span style="color: #94E2D5;">.</span><span>jaas</span><span style="color: #94E2D5;">.</span><span>config</span><span style="color: #94E2D5;">=</span><span>$</span><span style="color: #9399B2;">{</span><span>SASL_JAAS</span><span style="color: #9399B2;">}</span></span>
+<span class="giallo-l"><span>          ssl</span><span style="color: #94E2D5;">.</span><span>truststore</span><span style="color: #94E2D5;">.</span><span>type</span><span style="color: #94E2D5;">=</span><span>PEM</span></span>
+<span class="giallo-l"><span>          ssl</span><span style="color: #94E2D5;">.</span><span>truststore</span><span style="color: #94E2D5;">.</span><span>location</span><span style="color: #94E2D5;">=/</span><span>ca</span><span style="color: #94E2D5;">/</span><span>ca</span><span style="color: #94E2D5;">.</span><span>crt</span></span>
+<span class="giallo-l"><span>          P</span></span>
+<span class="giallo-l"><span>          exec sleep infinity</span></span>
+<span class="giallo-l"><span>      env</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        -</span><span> name</span><span style="color: #9399B2;">:</span><span> SASL_JAAS</span></span>
+<span class="giallo-l"><span>          valueFrom</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span>            secretKeyRef</span><span style="color: #9399B2;">: {</span><span> name</span><span style="color: #9399B2;">:</span><span> smoke</span><span style="color: #94E2D5;">-</span><span>test</span><span style="color: #9399B2;">,</span><span> key</span><span style="color: #9399B2;">:</span><span> sasl</span><span style="color: #94E2D5;">.</span><span>jaas</span><span style="color: #94E2D5;">.</span><span>config</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>      volumeMounts</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">        -</span><span style="color: #9399B2;"> {</span><span> name</span><span style="color: #9399B2;">:</span><span> ca</span><span style="color: #9399B2;">,</span><span> mountPath</span><span style="color: #9399B2;">:</span><span style="color: #94E2D5;"> /</span><span>ca</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>  volumes</span><span style="color: #9399B2;">:</span></span>
+<span class="giallo-l"><span style="color: #94E2D5;">    -</span><span> name</span><span style="color: #9399B2;">:</span><span> ca</span></span>
+<span class="giallo-l"><span>      secret</span><span style="color: #9399B2;">: {</span><span> secretName</span><span style="color: #9399B2;">:</span><span> main</span><span style="color: #94E2D5;">-</span><span>cluster</span><span style="color: #94E2D5;">-</span><span>ca</span><span style="color: #94E2D5;">-</span><span>cert</span><span style="color: #9399B2;"> }</span></span>
+<span class="giallo-l"><span>EOF</span></span>
+<span class="giallo-l"><span>kubectl</span><span style="color: #94E2D5;"> -</span><span>n kafka wait pod</span><span style="color: #94E2D5;">/</span><span>kafka</span><span style="color: #94E2D5;">-</span><span>client</span><span style="color: #94E2D5;"> --</span><span>for</span><span style="color: #94E2D5;">=</span><span>condition</span><span style="color: #94E2D5;">=</span><span>Ready</span><span style="color: #94E2D5;"> --</span><span>timeout</span><span style="color: #94E2D5;">=</span><span>2m</span></span></code></pre>
+<p><img src="/images/img_fcd6a0bffea0a53b.png" alt="" /></p>
+<p>그걸로 메시지를 날려보면 된다.</p>
+<p><img src="/images/img_3b586f65cf30afad.png" alt="" /></p>
+<p><img src="/images/img_43956d5cdfc9fbc3.png" alt="" /></p>
+<br>
+<br>
+<p>참조<br />
+<a rel="external" href="https://strimzi.io/docs/">https://strimzi.io/docs/</a><br />
+<a rel="external" href="https://ksh-cloud.tistory.com/165#google_vignette">https://ksh-cloud.tistory.com/165#google_vignette</a></p>
+
+        </article>
+        <nav class="post-navigation">
+            <header class="post-navigation-title">
+                <h2>Read More Posts</h2>
+                <hr>
+            </header>
+            <div class="post-navigation-buttons">
+                <a rel="next" href="https://myyrakle.github.io/blog/224526695332/" aria-label="Next article">
+                    <span aria-hidden="true">&lt;&nbsp;[</span>[k8s] 1password connect (in k8s)<span aria-hidden="true">]</span>
+                </a>
+                <span aria-hidden="true" role="separator">::</span>
+                <a rel="prev" href="https://myyrakle.github.io/blog/224523400317/" aria-label="Prev article">
+                    <span aria-hidden="true">[</span>cockroachDB는 이제 오픈소스가 아님.link<span aria-hidden="true">]&nbsp;&gt;</span>
+                </a>
+            </div>
+        </nav>
+    </main>
+    <footer class="footer">
+        <address class="socials">
+            <ul>
+                <li>
+                    <a class="social-link" href="https://myyrakle.github.io/atom.xml" title="atom feed" aria-label="atom feed">
+                        <svg role="img" aria-label="feed icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/atom.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a class="social-link" rel="me" href="https://github.com/myyrakle" title="github" aria-label="github">
+                        <svg role="img" aria-label="github icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/github.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </address>
+        <p class="copyright">
+            <span>© <time>2026</time> myyrakle</span>
+            <span>Powered by <a rel="external" href="https://www.getzola.org">Zola</a></span>
+            <span>Theme by <a rel="external" href="https://eyalkalderon.com">ebkalderon</a></span>
+        </p>
+    </footer>
+    <dialog class="search-overlay" data-search-dialog aria-label="Search posts">
+    <div class="search-overlay-frame">
+        <div class="search-overlay-header">
+            <h2>Search</h2>
+            <button class="search-close-button" type="button" aria-label="Close search" data-search-close>
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div
+            class="search-overlay-body zola-search"
+            data-search-root
+            data-search-index-url="/search_index.ko.json"
+            data-search-library-url="/elasticlunr.min.js"
+        >
+            <form class="zola-search-form" data-search-form role="search">
+                <input class="zola-search-input" data-search-input type="search" placeholder="Search posts" autocomplete="off" spellcheck="false">
+            </form>
+            <p class="zola-search-summary" data-search-summary>Type to search posts.</p>
+            <ol class="zola-search-results" data-search-results></ol>
+        </div>
+    </div>
+</dialog>
+
+</body>
+
+</html>
