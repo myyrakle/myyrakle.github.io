@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src-attr 'unsafe-inline'">
+
+    <title>[Clickhouse] 경량 수정&#x2F;삭제 | myyrakle&#x27;s note</title>
+
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/style.css?h=a09fbcf90ec2cd08d818">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/search-overlay.css?h=a4a8c5280e7bef46b390">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦀</text></svg>">
+    <script src="https://myyrakle.github.io/js/auto-close-popover-on-resize.js?h=4ef87d6fc7b98b22e044" defer></script>
+    <script src="https://myyrakle.github.io/js/search-overlay.js?h=7e7e8703f923d30cb94e" defer></script>
+    <script src="https://myyrakle.github.io/js/copy-code-to-clipboard.js?h=6eec6d5a29e934c1de32" defer></script>
+
+    <link rel="canonical" href="https://myyrakle.github.io/blog/224536449794/">
+    <link rel="alternate" type="application/atom+xml" href="https://myyrakle.github.io/atom.xml" title="myyrakle's note">
+    
+    <meta name="author" content="myyrakle">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#211f1a">
+    <meta name="color-scheme" content="dark">
+
+    <meta property="og:title" content="[Clickhouse] 경량 수정/삭제">
+    <meta property="og:type" content="article">
+    
+    <meta property="og:image" content="https:&#x2F;&#x2F;myyrakle.github.io/images/myyrakle.png">
+    <meta name="twitter:card" content="summary"><meta property="og:url" content="https://myyrakle.github.io/blog/224536449794/">
+    <meta property="og:description" content="dev blog">
+    <meta property="og:site_name" content="myyrakle&#x27;s note">
+    <meta property="og:updated_time" content="2026-12-30T18:36:30.600603857+00:00">
+    <meta property="article:published_time" content="2026-12-30T02:20:30.260580+00:00">
+    <meta property="article:tag" content="Clickhouse">
+
+</head>
+
+<body class="layout-center" data-theme="terminus">
+    <header class="header">
+        <div class="header-container">
+            <span class="header-logo-container">
+                <a href="https://myyrakle.github.io">
+                    <span class="logo">myyrakle's note</span>
+                </a>
+            </span>
+            <button class="search-open-button" type="button" aria-label="Open search" data-search-open>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m16.5 16.5 4.5 4.5"></path>
+                </svg>
+            </button>
+        </div>
+        <nav class="main-menu" aria-label="Main Menu">
+            <a class="skip-to-content" href="#main">Skip to main content</a>
+            <button class="main-menu-dropdown-button" popovertarget="nav-menu">Menu</button>
+            <ul id="nav-menu" class="main-menu-items" aria-label="Site Navigation" popover>
+                <li><a href="https://myyrakle.github.io/blog/">blog</a></li>
+                <li><a href="https://myyrakle.github.io/tags/">tags</a></li>
+                <li><a href="https://blog.naver.com/sssang97">naver</a></li>
+                <li><a href="https://github.com/myyrakle">github</a></li>
+            </ul>
+        </nav>
+    </header>
+    <main id="main">
+        <article class="post content">
+            <header>
+                <h1 class="post-title">
+                    <a href="https://myyrakle.github.io/blog/224536449794/">[Clickhouse] 경량 수정&#x2F;삭제</a>
+                </h1>
+                <ul class="post-meta hidden">
+                    <li title="Published on 2026-12-30T02:20:30.26058+00:00"><time datetime="2026-12-30T02:20:30.26058+00:00">2026.12.30</time></li>
+                    <li role="separator" aria-hidden="true">::</li>
+                    <li title="459 words"><time datetime="PT3M">3 min</time> read</li>
+                </ul>
+                <div class="post-tags">
+                    <span>#<a rel="tag" href="https://myyrakle.github.io/tags/clickhouse/">Clickhouse</a></span>
+                </div>
+            </header>
+<div style="margin-bottom: 1.5em;">
+    <a href="https://blog.naver.com/sssang97/224536449794" target="_blank" rel="noopener">[원본 링크]</a>
+</div>
+
+<p>clickhouse에서 수정과 삭제, 그러니까 mutation은 항상 골칫거리였다.<br />
+기본적으로 clickhouse의 데이터는 최소 수천개의 파티션 덩어리인데다 컴팩트한 인덱스 접근이 딱딱 되는게 아니라서, 수정/삭제 하나하나에 매우 무거운 부하가 들기 때문이다.</p>
+<p>그래서 몇개-수십개의 mutation을 처리하는 정도는 대개 큰 부하가 아니지만, 수천개를 넘는 동시 쓰기작업이 크게 발생한다면 그건 거의 중단에 가까운 장애를 일으킬 수도 있다.</p>
+<p>경량 삭제/수정 기능은 이러한 문제를 완화하기 위해 나왔다.<br />
+삭제나 수정을 즉시 처리하는 대신, 마킹만 해놓고 파티션을 merge할때 처리하는 것이다. 변경사항이 파티션에 즉시 반영되지 않지만, 조회 시점에서는 자동으로 반영되며 처리에 따른 부하도 미미하다.</p>
+<p>이 기능은 25.8 버전부터 사용 가능하다. (실험 도입은 25.7)</p>
+<br>
+<br>
+<br>
+<h2 id="gibon-nonri">기본 논리</h2>
+<p>경량 수정/삭제에는 _row_exists와 patch_part(lightweight_update)라는 2가지 접근 방식이 있다.<br />
+경량 삭제는 2가지 방식만을 쓸 수 있지만, 경량 수정은 patch_part만을 쓸 수 있다.</p>
+<p>기본적인 논리는, 마킹이나 추가 영역에 표시만 해놓고 머지할때 처리한다는 것이다.</p>
+<br>
+<br>
+<h4 id="row-exists-delete-only">_row_exists (delete only)</h4>
+<p>_row_exists는 mergetree 파티션에 기본적으로 존재하는 행 존재 확인용 컬럼이다.<br />
+이걸 마킹하면 조회에서 보이지 않고, 머지할때 한번에 날려버린다.</p>
+<p><img src="/images/img_6fad38739c41c3ff.png" alt="" />
+경량 삭제에서만 사용 가능하며, 별다른 추가 설정 없이도 사용 가능하다.</p>
+<br>
+<br>
+<h4 id="patch-part-lightweight-update">patch_part(lightweight_update)</h4>
+<p>이건 수정이 발생하면, 수정된 값을 별도의 part로 생성했다가, merge 시점에 합치는 기능이다.</p>
+<p><img src="/images/img_3360f2eb842fbdb0.png" alt="" />
+patch part라는 블록을 조회 시점에서도 join해야하기 때문에 이 부분에서 추가 부하가 발생할 수 있다.</p>
+<p>수정과 삭제에 둘다 쓸 수 있으나, 테이블 단위의 기능 활성화가 필요하다.</p>
+<br>
+<br>
+<br>
+<h2 id="teibeul-danwi-hwalseonghwa-for-patch-part">테이블 단위 활성화 (for patch part)</h2>
+<p>patch_part 기반의 경량 수정/삭제를 쓰고 싶다면 다음 플래그들을 활성화해줘야 한다.</p>
+<pre class="giallo" style="color: #CDD6F4; background-color: #1E1E2E;"><code data-lang="javascript"><span class="giallo-l"><span>ALTER TABLE default</span><span style="color: #94E2D5;">.</span><span>test </span></span>
+<span class="giallo-l"><span>MODIFY SETTING enable_block_number_column</span><span style="color: #94E2D5;"> =</span><span style="color: #FAB387;"> 1</span><span style="color: #9399B2;">,</span></span>
+<span class="giallo-l"><span>               enable_block_offset_column</span><span style="color: #94E2D5;"> =</span><span style="color: #FAB387;"> 1</span><span style="color: #9399B2;">;</span></span></code></pre><br>
+<br>
+<br>
+<h2 id="gyeongryang-sagje-lightweight-delete">경량 삭제 (lightweight delete)</h2>
+<p>사용법은 간단하다. 그냥 ALTER TABLE을 빼고, 다른 DB들처럼 평범하게 DELETE문을 날리면 된다.</p>
+<p><img src="/images/img_8a71e0adada74d0a.png" alt="" /></p>
+<p><img src="/images/img_a00369d96536489a.png" alt="" /></p>
+<p><img src="/images/img_cfb890ef178970c4.png" alt="" />
+그리고 조회 단계에서는 거의 즉시 비활성화된다. 다만 내부 그래뉼에서는 삭제되지 않을 수 있다.</p>
+<p>경량 삭제에는 2가지 레벨이 있다.</p>
+<ol>
+<li>alter_update (아마 기본값): 이 경량삭제는 내부적으로 _row_exists라는 플래그를 사용해서 삭제를 마킹한다, "ALTER UPDATE _row_exists = 0 WHERE ..." 쿼리를 내부적으로 날리는 거라서 엄청 가볍진 않지만, 파티션 자체를 재작성해야하는 DELETE보다는 가볍다.</li>
+<li>lightweight_update: 가능하면 경량 업데이트 방식을 사용한다. 이 삭제를 판별하기 위한 patch part를 별도로 운영한다. 마찬가지로 select에서는 조회되지 않는다.</li>
+</ol>
+<br>
+<p>이 옵션은 쿼리 시점에 날릴 수 있다.</p>
+<p><img src="/images/img_d124f6e089d82d56.png" alt="" />
+lightweight_update는 테이블 단위 설정도 되어있어야 하기 때문에 조건이 불충족되면 alter update로 동작할 수 있다.</p>
+<br>
+<br>
+<br>
+<h2 id="gyeongryang-sujeong-lightweight-update">경량 수정 (lightweight update)</h2>
+<p>이 기능은 글을 쓰는 현 시점에서도 베타 기능이다.<br />
+DELETE와 마찬가지로 ALTER TABLE 떼고 바로 날리면 된다.</p>
+<p><img src="/images/img_fde05e62b5949f5f.png" alt="" /></p>
+<p><img src="/images/img_933ee1759a304e50.png" alt="" /></p>
+<p><img src="/images/img_77e1926d06b7c55b.png" alt="" />
+그럼 상기한 patch part 기반으로 수정을 처리한다.<br />
+이건 동작방식이 patch part 하나로 고정되어있어서 따로 조정할건 없다.</p>
+<br>
+<br>
+<p>참조<br />
+<a rel="external" href="https://clickhouse.com/blog/updates-in-clickhouse-2-sql-style-updates#lightweight-deletes-are-now-even-lighter">https://clickhouse.com/blog/updates-in-clickhouse-2-sql-style-updates#lightweight-deletes-are-now-even-lighter</a><br />
+<a rel="external" href="https://clickhouse.com/docs/concepts/features/operations/delete/lightweight-delete">https://clickhouse.com/docs/concepts/features/operations/delete/lightweight-delete</a><br />
+<a rel="external" href="https://clickhouse.com/docs/reference/statements/update">https://clickhouse.com/docs/reference/statements/update</a></p>
+
+        </article>
+        <nav class="post-navigation">
+            <header class="post-navigation-title">
+                <h2>Read More Posts</h2>
+                <hr>
+            </header>
+            <div class="post-navigation-buttons">
+                <a rel="next" href="https://myyrakle.github.io/blog/224537481014/" aria-label="Next article">
+                    <span aria-hidden="true">&lt;&nbsp;[</span>[Rust] tokio mutex vs std mutex.link<span aria-hidden="true">]</span>
+                </a>
+                <span aria-hidden="true" role="separator">::</span>
+                <a rel="prev" href="https://myyrakle.github.io/blog/224532820778/" aria-label="Prev article">
+                    <span aria-hidden="true">[</span>[Rust] 1.101.0 업데이트 발표 (번역)<span aria-hidden="true">]&nbsp;&gt;</span>
+                </a>
+            </div>
+        </nav>
+    </main>
+    <footer class="footer">
+        <address class="socials">
+            <ul>
+                <li>
+                    <a class="social-link" href="https://myyrakle.github.io/atom.xml" title="atom feed" aria-label="atom feed">
+                        <svg role="img" aria-label="feed icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/atom.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a class="social-link" rel="me" href="https://github.com/myyrakle" title="github" aria-label="github">
+                        <svg role="img" aria-label="github icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/github.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </address>
+        <p class="copyright">
+            <span>© <time>2026</time> myyrakle</span>
+            <span>Powered by <a rel="external" href="https://www.getzola.org">Zola</a></span>
+            <span>Theme by <a rel="external" href="https://eyalkalderon.com">ebkalderon</a></span>
+        </p>
+    </footer>
+    <dialog class="search-overlay" data-search-dialog aria-label="Search posts">
+    <div class="search-overlay-frame">
+        <div class="search-overlay-header">
+            <h2>Search</h2>
+            <button class="search-close-button" type="button" aria-label="Close search" data-search-close>
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div
+            class="search-overlay-body zola-search"
+            data-search-root
+            data-search-index-url="/search_index.ko.json"
+            data-search-library-url="/elasticlunr.min.js"
+        >
+            <form class="zola-search-form" data-search-form role="search">
+                <input class="zola-search-input" data-search-input type="search" placeholder="Search posts" autocomplete="off" spellcheck="false">
+            </form>
+            <p class="zola-search-summary" data-search-summary>Type to search posts.</p>
+            <ol class="zola-search-results" data-search-results></ol>
+        </div>
+    </div>
+</dialog>
+
+</body>
+
+</html>

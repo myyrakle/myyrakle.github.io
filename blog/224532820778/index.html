@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="ko">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src-attr 'unsafe-inline'">
+
+    <title>[Rust] 1.101.0 업데이트 발표 (번역) | myyrakle&#x27;s note</title>
+
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="preload" href="https://myyrakle.github.io/fonts/FiraCode-Bold.woff2" as="font" type="font/woff2" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/style.css?h=a09fbcf90ec2cd08d818">
+    <link rel="stylesheet" href="https://myyrakle.github.io/css/search-overlay.css?h=a4a8c5280e7bef46b390">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦀</text></svg>">
+    <script src="https://myyrakle.github.io/js/auto-close-popover-on-resize.js?h=4ef87d6fc7b98b22e044" defer></script>
+    <script src="https://myyrakle.github.io/js/search-overlay.js?h=7e7e8703f923d30cb94e" defer></script>
+    <script src="https://myyrakle.github.io/js/copy-code-to-clipboard.js?h=6eec6d5a29e934c1de32" defer></script>
+
+    <link rel="canonical" href="https://myyrakle.github.io/blog/224532820778/">
+    <link rel="alternate" type="application/atom+xml" href="https://myyrakle.github.io/atom.xml" title="myyrakle's note">
+    
+    <meta name="author" content="myyrakle">
+    <meta name="robots" content="index, follow">
+    <meta name="theme-color" content="#211f1a">
+    <meta name="color-scheme" content="dark">
+
+    <meta property="og:title" content="[Rust] 1.101.0 업데이트 발표 (번역)">
+    <meta property="og:type" content="article">
+    
+    <meta property="og:image" content="https:&#x2F;&#x2F;myyrakle.github.io/images/myyrakle.png">
+    <meta name="twitter:card" content="summary"><meta property="og:url" content="https://myyrakle.github.io/blog/224532820778/">
+    <meta property="og:description" content="dev blog">
+    <meta property="og:site_name" content="myyrakle&#x27;s note">
+    <meta property="og:updated_time" content="2026-12-30T18:36:30.600603857+00:00">
+    <meta property="article:published_time" content="2026-12-27T10:35:32.114955149+00:00">
+    <meta property="article:tag" content="Rust">
+
+</head>
+
+<body class="layout-center" data-theme="terminus">
+    <header class="header">
+        <div class="header-container">
+            <span class="header-logo-container">
+                <a href="https://myyrakle.github.io">
+                    <span class="logo">myyrakle's note</span>
+                </a>
+            </span>
+            <button class="search-open-button" type="button" aria-label="Open search" data-search-open>
+                <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20">
+                    <circle cx="11" cy="11" r="7"></circle>
+                    <path d="m16.5 16.5 4.5 4.5"></path>
+                </svg>
+            </button>
+        </div>
+        <nav class="main-menu" aria-label="Main Menu">
+            <a class="skip-to-content" href="#main">Skip to main content</a>
+            <button class="main-menu-dropdown-button" popovertarget="nav-menu">Menu</button>
+            <ul id="nav-menu" class="main-menu-items" aria-label="Site Navigation" popover>
+                <li><a href="https://myyrakle.github.io/blog/">blog</a></li>
+                <li><a href="https://myyrakle.github.io/tags/">tags</a></li>
+                <li><a href="https://blog.naver.com/sssang97">naver</a></li>
+                <li><a href="https://github.com/myyrakle">github</a></li>
+            </ul>
+        </nav>
+    </header>
+    <main id="main">
+        <article class="post content">
+            <header>
+                <h1 class="post-title">
+                    <a href="https://myyrakle.github.io/blog/224532820778/">[Rust] 1.101.0 업데이트 발표 (번역)</a>
+                </h1>
+                <ul class="post-meta hidden">
+                    <li title="Published on 2026-12-27T10:35:32.114955149+00:00"><time datetime="2026-12-27T10:35:32.114955149+00:00">2026.12.27</time></li>
+                    <li role="separator" aria-hidden="true">::</li>
+                    <li title="1143 words"><time datetime="PT6M">6 min</time> read</li>
+                </ul>
+                <div class="post-tags">
+                    <span>#<a rel="tag" href="https://myyrakle.github.io/tags/rust/">Rust</a></span>
+                </div>
+            </header>
+<div style="margin-bottom: 1.5em;">
+    <a href="https://blog.naver.com/sssang97/224532820778" target="_blank" rel="noopener">[원본 링크]</a>
+</div>
+
+<p><a rel="external" href="https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/">https://blog.rust-lang.org/2026/12/24/Rust-1.101.0/</a></p>
+<p>러스트는 누구든 믿음직하고 효과적인 소프트웨어를 만들 수 있게 도와주는 끝내주는 언어입니다.</p>
+<p>만약 rustup을 통해서 Rust의 이전버전을 설치해놓은 상대라면, 업데이트는 아주 쉽습니다. 그냥 이렇게 치면 돼요.</p>
+<p>rustup update stable</p>
+<p>rustup을 설치한 적이 없다면, 우리 웹사이트의 <a rel="external" href="https://www.rust-lang.org/install.html">설치 페이지</a>에서 받을 수 있습니다. 그리고 깃허브에서 이번 버전에 대한 <a rel="external" href="https://doc.rust-lang.org/stable/releases.html#version-11010-2026-12-24">릴리즈 노트</a>를 참조해보세요.</p>
+<p>미래의 릴리즈를 테스트해서 러스트 팀을 돕고 싶다면, 로컬에서 베타 채널(rustup default beta) 또는 nightly 채널(rustup default nightly)로 업데이트하는 것을 고려할 수 있습니다.</p>
+<p>버그를 발견했다면 <a rel="external" href="https://github.com/rust-lang/rust/issues/new/choose">리포트해주세요!</a></p>
+<br>
+<br>
+<h2 id="1-101-0-stableeneun-mueosi-issnayo">1.101.0 stable에는 무엇이 있나요?</h2>
+<br>
+<h2 id="cargoyi-gibon-keompail-peuropail-seoljeong">Cargo의 기본 컴파일 프로파일 설정</h2>
+<p>Rust 1.101에서는 대부분의 빌드 명령에 적용할 기본 프로파일을 지정하는 build.profile 설정과 cargo install에 적용할 프로파일을 지정하는 install.profile 설정이 추가되었습니다.</p>
+<p>현재 기본적으로 생성하는 디버그 정보의 양을 줄이는 등 dev의 빌드 속도를 개선하는 방법을 모색하고 있습니다.</p>
+<p>디버거를 사용한다면 .cargo/config.toml에서 build.profile을 "debug"로 설정하여, 향후 릴리스에서 dev 프로파일이 변경되더라도 완전한 디버거 지원을 유지할 수 있을 겁니다.</p>
+<br>
+<br>
+<br>
+<h2 id="hamsu-danwi-coejeoghwa-seoljeong">함수 단위 최적화 설정</h2>
+<p>Rust 1.101.0에서는 함수별로 최적화 전략을 지정하는 기능이 안정화되었습니다.</p>
+<p>현재 이 속성은 "#[optimize(size)]", "#[optimize(speed)]", "#[optimize(none)]"의 세 가지 형태를 지원합니다.</p>
+<p>현재 구현에서 이 속성들은 최적화가 활성화된 빌드에만 영향을 미치며, 최적화가 비활성화된 경우("-C opt-level=0")에는 아무런 효과가 없습니다.</p>
+<p>대부분의 최적화 관련 속성 및 설정과 마찬가지로, 이러한 속성은 컴파일러에 대한 힌트일 뿐이며 특정한 최적화 결과를 언어 차원에서 보장하지는 않습니다.</p>
+<p>예를 들어, 속도에 최적화된 함수가 크기에 최적화하도록 지정된 동일한 함수보다 더 작을 수도 있습니다.</p>
+<p><strong>#[optimize(size)]</strong><br />
+<strong>fn make_me_small() {</strong><br />
+**  <strong><strong>// 프로그램이 속도에 최적화되어 있더라도, 이 함수는 코드 크기를 최소화하도록 최적화됩니다.</strong><br />
+**  // 성능에 민감한 프로그램에서 호출 빈도가 낮은 함수에 유용합니다.</strong>****<br />
+<strong>}</strong></p>
+<hr />
+<p><strong>#[optimize(speed)]</strong><br />
+<strong>fn go_fast() {</strong><br />
+** **** // 프로그램이 크기에 최적화되어 있더라도, 이 함수는 실행 속도를 최대화하도록 최적화됩니다.**<br />
+**  // 코드 크기가 제한된 상황에서 호출 빈도가 매우 높은 함수에 유용합니다.******<br />
+<strong>}</strong></p>
+<hr />
+<p><strong>#[optimize(none)]</strong><br />
+<strong>fn debug_me() {</strong><br />
+**  // 이 함수에는 대부분의 최적화가 적용되지 않습니다.**<br />
+**  // 프로그램의 나머지 부분의 성능을 저하시키지 않으면서 개별 함수를 쉽게 디버깅할 때 유용합니다.******<br />
+<strong>}</strong></p>
+<hr />
+<br>
+<br>
+<h2 id="gaeinjeongbo-boho-mic-bildeu-jaehyeonseongeul-wihan-cargo-trim-paths">개인정보 보호 및 빌드 재현성을 위한 Cargo "trim-paths"</h2>
+<p><a rel="external" href="https://github.com/rust-lang/rust/issues/40552">최초 요청이</a> 제기된 지 약 10년 만에, Cargo에서 빌드 결과물에 포함된 절대 경로(absolute path)를 정제할 수 있게 되었습니다. 이러한 path는 사용자 이름이나 홈 디렉터리와 같은 정보를 노출할 수 있으며, 재현 가능한 빌드를 구현하는 데 방해가 될 수 있습니다.</p>
+<p>Rust 1.101에서는 <a rel="external" href="https://rust-lang.github.io/rfcs/3127-trim-paths.html">RFC 3127</a>에서 제안된 Cargo 프로파일 설정인 "<a rel="external" href="https://doc.rust-lang.org/stable/cargo/reference/profiles.html#trim-paths">trim-paths</a>"가 안정화되었습니다. 예를 들어, 릴리스 빌드에 이 기능을 활성화하려면 다음과 같이 설정하면 됩니다.</p>
+<p><strong>[profile.release]</strong><br />
+<strong>trim-paths = "object"</strong></p>
+<p>향후 릴리스에서는 일부 내장 프로파일의 기본값으로 "object"를 사용하는 방안을 검토하고 있습니다. 디버거, 프로파일러, 크래시 리포터 또는 코드 커버리지 도구가 경로가 정제된 상태에서 제대로 작동하지 않는다면 해당 <a rel="external" href="https://github.com/rust-lang/cargo/issues/17586">이슈</a>에 제보해 주세요.</p>
+<p>기타 설정 옵션, 디버거 지원 및 플랫폼별 주의 사항은 <a rel="external" href="https://doc.rust-lang.org/stable/cargo/reference/profiles.html#trim-paths">문서</a>를 참고해 주세요.</p>
+<br>
+<br>
+<br>
+<h2 id="cargoga-dipolteuro-git-cli-sayong">Cargo가 디폴트로 Git CLI 사용</h2>
+<p>이제 Cargo는 Git 의존성을 가져올 때 Git CLI가 설치되어 있다면 이를 사용하고, 설치되어 있지 않다면 내장 Git 기능을 사용합니다.</p>
+<p>이를 통해 SSH 설정 및 인증과 같은 기존 Git 환경 설정을 더 폭넓게 반영할 수 있습니다.</p>
+<p>Cargo는 향후 릴리스에서 Git 의존성을 가져올 때 Git 설치를 필수로 요구할 계획입니다.</p>
+<p>새로운 기본 동작으로 인해 문제가 발생한다면 net.git-fetch-with-cli=false를 통해 일시적으로 기존 방식으로 되돌릴 수 있으며, 해당 <a rel="external" href="https://github.com/rust-lang/cargo/issues/17227">이슈</a>에 문제를 제보해 주세요.</p>
+<br>
+<br>
+<br>
+<h2 id="syncview-wrapper">SyncView wrapper</h2>
+<p>Rust의 borrow checker는 참조가 고유 참조(&amp;mut T) 또는 공유 참조(&amp;T) 중 하나가 되도록 요구함으로써 data race 등의 문제를 방지합니다.</p>
+<p>공유 참조는 데이터가 변경되지 않는 한 참조를 통해 바라보는 데이터가 항상 일관되므로 몇 번이든 복사할 수 있습니다. 반면 가변 참조는 한 번에 하나의 주체만 데이터를 변경할 수 있도록 고유성이 요구됩니다.</p>
+<p>그러나 내부 가변성(interior mutability)을 가진 일부 타입에서는 참조의 고유성 여부와 관계없이 데이터를 변경할 수 있으므로, 이러한 방식이 문제가 될 수 있습니다.</p>
+<p>싱글 스레드 코드에서는 std::cell이 안전한 내부 가변성을 위한 추상화를 제공합니다.</p>
+<p>멀티 스레드 코드에서는 스레드 간에 값을 공유하기 위해 Sync trait이 구현되어 있어야 합니다.<br />
+이 trait의 구현은 unsafe이며, 해당 타입이 스레드 간에 공유 참조(&amp;T)를 통해 공유될 때 data race가 발생하지 않음을 보장해야 합니다.</p>
+<p>일반적으로 내부 가변성을 가진 값을 스레드 간에 공유하려면 원자적 연산(atomics)이나 뮤텍스(mutex)가 필요합니다.<br />
+하지만 이들은 모두 런타임 비용을 수반하며, 경우에 따라 이러한 비용을 완전히 피할 수도 있습니다.</p>
+<p>예를 들어, 고유 접근 권한이 있을 때만 Sync를 구현하지 않은 필드에 접근할 수 있도록 제한하면 어떨까요?</p>
+<p>이것이 바로 "SyncView"가 하는 일입니다.</p>
+<p><strong>use std::sync::SyncView;</strong><br />
+<strong>use std::sync::mpsc::{self, Receiver};</strong><br />
+<strong>use std::thread;</strong></p>
+<hr />
+<p><strong>struct Inbox {</strong><br />
+**    name: &amp;'static str,**<br />
+**    receiver: SyncView&lt;Receiver<u32>&gt;,**<br />
+<strong>}</strong></p>
+<hr />
+<p><strong>impl Inbox {</strong><br />
+**    fn name(&amp;self) -&gt; &amp;'static str {**<br />
+**        self.name**<br />
+**    }**</p>
+<hr />
+<p>**    fn recv(&amp;mut self) -&gt; u32 {**<br />
+**        self.receiver.as_mut().recv().unwrap()**<br />
+**    }**<br />
+<strong>}</strong></p>
+<p>여기서 Inbox의 이름은 공유 참조(&amp;Inbox)를 통해 여러 스레드에서 공유할 수 있지만, 실제 메시지는 단 하나의 스레드만 Inbox에 접근하고 있다는 사실이 컴파일 타임에 보장되어야 읽을 수 있습니다.</p>
+<p>예를 들어, thread::scope를 사용하면 새로운 스레드가 메시지를 읽기 전에 Inbox에 대한 참조를 가지고 있던 모든 스레드가 실행을 마치고 join했음을 보장할 수 있습니다.</p>
+<p><strong>let (sender, receiver) = mpsc::channel();</strong></p>
+<hr />
+<p><strong>let mut inbox = Inbox { name: "jobs", receiver: SyncView::new(receiver) };</strong></p>
+<hr />
+<p><strong>sender.send(42).unwrap();</strong><br />
+<strong>drop(sender);</strong></p>
+<hr />
+<p><strong>thread::scope(|scope| {</strong><br />
+**    let reader = scope.spawn(|| inbox.name());**<br />
+**    assert_eq!(inbox.name(), "jobs");**<br />
+**    assert_eq!(reader.join().unwrap(), "jobs");**<br />
+<strong>});</strong></p>
+<hr />
+<p><strong>let message = thread::spawn(move || inbox.recv()).join().unwrap();</strong></p>
+<hr />
+<p><strong>assert_eq!(message, 42);</strong></p>
+<hr />
+<p><strong>println!("Shared Inbox across threads, then moved it to a worker and received 42");</strong></p>
+<p>여기서는 단 하나의 스레드만 메시지를 수신한다는 사실을 컴파일러가 컴파일 타임에 보장하므로, 이를 위한 별도의 런타임 비용이 발생하지 않습니다.</p>
+<br>
+<br>
+<br>
+<h2 id="stablei-doen-api">Stable이 된 API</h2>
+<p><strong>String::into_chars</strong><br />
+<strong>string::IntoChars</strong><br />
+<strong>Vec::try_remove</strong><br />
+<strong>vec::IntoIter (custom allocator를 사용하는 경우에도 타입을 명시적으로 지정할 수 있음)</strong><br />
+<strong>vec::IntoIter::allocator</strong><br />
+<strong>&lt;[T]&gt;::split_once</strong><br />
+<strong>&lt;[T]&gt;::rsplit_once</strong><br />
+*<em>&lt;<em>const T&gt;::try_cast_aligned</em></em><br />
+*<em>&lt;<em>mut T&gt;::try_cast_aligned</em></em><br />
+<strong>NonNull::try_cast_aligned</strong><br />
+<em><em>&lt;<em>const T&gt;::cast_slice</em></em><br />
+<em><em>&lt;<em>mut T&gt;::cast_slice</em></em><br />
+<strong>NonNull::cast_slice</strong><br />
+<strong><uN>::funnel_shl</strong><br />
+<strong><uN>::funnel_shr</strong><br />
+<strong><uN>::unchecked_funnel_shl</strong><br />
+<strong><uN>::unchecked_funnel_shr</strong><br />
+<strong>From&lt;&amp;NonZero<T>&gt; for &amp;T</strong><br />
+<strong>From&lt;[NonZero<T>; N]&gt; for [T; N]</strong><br />
+<strong>TryFrom&lt;&amp;T&gt; for &amp;NonZero<T></strong><br />
+<strong>TryFrom&lt;&amp;[T]&gt; for &amp;[NonZero<T>]</strong><br />
+<strong>TryFrom&lt;[T; N]&gt; for [NonZero<T>; N]</strong><br />
+<strong>impl Default for NumBuffer</strong><br />
+<strong>ffi::c_str::Display</strong><br />
+<strong>ffi::CStr::display</strong><br />
+<strong>fmt::DebugList::entry_with</strong><br />
+<strong>fmt::DebugMap::key_with</strong><br />
+<strong>fmt::DebugMap::value_with</strong><br />
+<strong>fmt::DebugSet::entry_with</strong><br />
+<strong>fmt::DebugStruct::field_with</strong><br />
+<strong>fmt::DebugTuple::field_with</strong><br />
+<strong>sync::SyncView</strong><br />
+<strong>os::windows::process::CommandExt::inherit_handles</strong><br />
+<strong>os::windows::process::ExitCodeExt</strong><br />
+<strong>arch::loongarch64::lsx_</strong></em><br />
+<strong>arch::loongarch64::lasx_</strong></em></p>
+<p>다음의 이전 API들은 이제 const context에서도 사용 가능합니다.</p>
+<p><strong>BinaryHeap::len</strong><br />
+<strong>BinaryHeap::is_empty</strong><br />
+<strong>BTreeMap::len</strong><br />
+<strong>BTreeMap::is_empty</strong><br />
+<strong>BTreeSet::len</strong><br />
+<strong>BTreeSet::is_empty</strong><br />
+<strong>LinkedList::len</strong><br />
+<strong>LinkedList::is_empty</strong><br />
+<strong>VecDeque::len</strong><br />
+<strong>VecDeque::is_empty</strong></p>
+<br>
+<br>
+<br>
+<h2 id="gita-byeongyeongjeom">기타 변경점</h2>
+<p>이외의 모든 변경사항은 각 <a rel="external" href="https://github.com/rust-lang/rust/releases/tag/1.101.0">Rust</a>, <a rel="external" href="https://doc.rust-lang.org/nightly/cargo/CHANGELOG.html#cargo-1101-2026-12-24">Cargo</a>, <a rel="external" href="https://github.com/rust-lang/rust-clippy/blob/master/CHANGELOG.md#rust-1101">Clippy</a> 페이지를 확인하세요.</p>
+<br>
+<br>
+<br>
+<h2 id="1-101-0yi-keonteuribyuteodeulege">1.101.0의 컨트리뷰터들에게</h2>
+<p>1.101.0의 완성엔 수많은 사람들이 함께했습니다. 전부 여러분이 없었다면 불가능했을 거에요.</p>
+<p><a rel="external" href="https://thanks.rust-lang.org/rust/1.101.0/">고마워요!</a></p>
+
+        </article>
+        <nav class="post-navigation">
+            <header class="post-navigation-title">
+                <h2>Read More Posts</h2>
+                <hr>
+            </header>
+            <div class="post-navigation-buttons">
+                <a rel="next" href="https://myyrakle.github.io/blog/224536449794/" aria-label="Next article">
+                    <span aria-hidden="true">&lt;&nbsp;[</span>[Clickhouse] 경량 수정&#x2F;삭제<span aria-hidden="true">]</span>
+                </a>
+                <span aria-hidden="true" role="separator">::</span>
+                <a rel="prev" href="https://myyrakle.github.io/blog/224526695332/" aria-label="Prev article">
+                    <span aria-hidden="true">[</span>[k8s] 1password connect (in k8s)<span aria-hidden="true">]&nbsp;&gt;</span>
+                </a>
+            </div>
+        </nav>
+    </main>
+    <footer class="footer">
+        <address class="socials">
+            <ul>
+                <li>
+                    <a class="social-link" href="https://myyrakle.github.io/atom.xml" title="atom feed" aria-label="atom feed">
+                        <svg role="img" aria-label="feed icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/atom.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+                <li>
+                    <a class="social-link" rel="me" href="https://github.com/myyrakle" title="github" aria-label="github">
+                        <svg role="img" aria-label="github icon">
+                            <use aria-hidden="true" href="https://myyrakle.github.io/images/social_icons/github.svg#icon" />
+                        </svg>
+                    </a>
+                </li>
+            </ul>
+        </address>
+        <p class="copyright">
+            <span>© <time>2026</time> myyrakle</span>
+            <span>Powered by <a rel="external" href="https://www.getzola.org">Zola</a></span>
+            <span>Theme by <a rel="external" href="https://eyalkalderon.com">ebkalderon</a></span>
+        </p>
+    </footer>
+    <dialog class="search-overlay" data-search-dialog aria-label="Search posts">
+    <div class="search-overlay-frame">
+        <div class="search-overlay-header">
+            <h2>Search</h2>
+            <button class="search-close-button" type="button" aria-label="Close search" data-search-close>
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div
+            class="search-overlay-body zola-search"
+            data-search-root
+            data-search-index-url="/search_index.ko.json"
+            data-search-library-url="/elasticlunr.min.js"
+        >
+            <form class="zola-search-form" data-search-form role="search">
+                <input class="zola-search-input" data-search-input type="search" placeholder="Search posts" autocomplete="off" spellcheck="false">
+            </form>
+            <p class="zola-search-summary" data-search-summary>Type to search posts.</p>
+            <ol class="zola-search-results" data-search-results></ol>
+        </div>
+    </div>
+</dialog>
+
+</body>
+
+</html>
